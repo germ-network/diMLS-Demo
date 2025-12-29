@@ -1,0 +1,53 @@
+//
+//  SenderGroupError.swift
+//  SenderGroupDiMLS
+//
+//  Created by Mark @ Germ on 10/27/25.
+//
+
+import Foundation
+
+public enum SenderGroupError: Error {
+    case unsupported
+    case notImplemented
+    case duplicateCredentialRestore
+    //operations
+    case addExistingMember
+    case reAddNotAllowed
+    case notCurrentMember
+    case missingRecipientState
+    case duplicateMember
+    case decryptFallthrough
+}
+
+extension SenderGroupError: LocalizedError {
+    public var errorDescription: String? {
+        switch self {
+        case .unsupported: "Unsupported"
+        case .notImplemented: "Not Implemented"
+        case .duplicateCredentialRestore: "Duplicate Credential Restore"
+        case .addExistingMember: "Add Existing Member"
+        case .reAddNotAllowed: "Re-Add Not Allowed"
+        case .notCurrentMember: "Not Current Member"
+        case .missingRecipientState: "Missing Recipient State"
+        case .duplicateMember: "Duplicate Member"
+        case .decryptFallthrough: "Decrypt fallthrough"
+        }
+    }
+}
+
+enum LMLSHistoryError: Error {
+    case sendGroupMissing
+    case epochMissing
+    case invalidMember
+}
+
+extension LMLSHistoryError: LocalizedError {
+    public var errorDescription: String? {
+        switch self {
+        case .sendGroupMissing: "The send group is missing"
+        case .epochMissing: "The epoch is missing"
+        case .invalidMember: "The member is invalid"
+        }
+    }
+}

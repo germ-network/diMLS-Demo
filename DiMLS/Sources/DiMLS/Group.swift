@@ -1,0 +1,114 @@
+//
+//  Group.swift
+//  DiMLS
+//
+//  Created by Mark @ Germ on 11/24/25.
+//
+
+import Foundation
+
+//higher level abstraction for the Local /
+extension DiMLS {
+    public protocol Group: Actor {
+        associatedtype Credential: DiMLSCredential
+        associatedtype Archive: Sendable
+        associatedtype ReceiveGroupArchive
+
+        init(archive: Archive) throws
+        var archive: Archive { get throws }
+
+        ///State
+        ///view of the total group membership, using the reference id
+        ///Next outgoing message should align local state (internal)
+        ///with observed total state
+        var totalGroup: [DiMLS.ReferenceID] { get }
+
+        ///DiGgroup Operations
+        ///create an empty group with myself
+        static func create(myCredential: Credential) throws -> Self
+
+        //bootstrap a bundle from a received group
+        static func create(
+            receivedGroup: ReceiveGroupArchive,
+            diMlsWelcome: Welcome
+        ) throws -> Self
+
+        //Local mutations only have meaning when I broadcast them into the world
+        func stageAdd(member: DiMLS.CredentialedKeyPackage<Credential>) throws
+        func stageDelete(member: Credential) throws
+        //application should drive if new key material is needed
+        func stageNewLocalKeyMaterial() throws
+
+        ///DiGroup 1:1 Control Plane
+        ///expect sender crendential implicit in assigned transport path
+        func receive(ciphertext: Data, from: Credential) throws -> DiMLS.DecryptOutput
+
+        //let the application get and resend unack'd commits
+        //TODO: attach metadata to the result like an epoch no
+        func inFlightFor(remote: Credential) throws -> [Data]
+
+        //Application messages
+        //this will commit any pending changes
+        //TODO: also report state changes
+        //for now, authenticated data is included in the output
+        //(because MLS does in the PrivateMessage format)
+        //returns private message and recipients
+        func encrypt(plaintext: Data, authenticating: Data) throws
+            -> DiMLS.PrivateMessage<Credential>
+        func stapledEncrypt(plaintext: Data) throws
+            -> DiMLS.PrivateMessage<Credential>
+
+        //this returns needed commits from me but can also pull up needed
+        //dependent commits
+        func necessaryCommits(
+            recipient: DiMLS.ReferenceID,
+            messageEpoch: UInt64
+        ) throws -> [Data]
+
+        //process incoming, which may be an application message, commit
+        //or a welcome to another user's send group
+    }
+}
+
+//full-featured compound api's
+extension DiMLS.Group {
+    public func encryptWithCommits(
+        plaintext: Data,
+        authenticating: Data
+    ) throws -> DiMLS.EncryptOutput<Credential> {
+        let privateMessage = try encrypt(
+            plaintext: plaintext,
+            authenticating: authenticating
+        )
+
+        var recipientMap = [Credential: [Data]]()
+        for recipient in privateMessage.addressees {
+            assert(recipientMap[recipient] == nil)
+            recipientMap[recipient] = try necessaryCommits(
+                recipient: recipient.referenceId,
+                messageEpoch: privateMessage.epoch
+            )
+        }
+
+        return .init(
+            privateMessage: privateMessage.body,
+            recipients: recipientMap
+        )
+    }
+}
+
+public enum DiMLSOperations<C: DiMLSCredential>: Sendable {
+    case add(DiMLS.CredentialedKeyPackage<C>)
+    case delete(C, at: UInt64)
+
+    public var description: String {
+        switch self {
+        case .add(let c):
+            "add \(c)"
+        case .delete(let c, let at):
+            "delete \(c) at \(at)"
+        }
+    }
+}
+
+extension DiMLSOperations: Hashable {}
