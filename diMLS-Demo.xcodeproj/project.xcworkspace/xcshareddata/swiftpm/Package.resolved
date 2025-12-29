@@ -1,5 +1,5 @@
 {
-  "originHash" : "23796c23b2a53e8e8167f123fc584d4d690ba1a6fd06bf3d9e20894f271db4e5",
+  "originHash" : "28289187b47294fc37ed491573c2c160cc36692978b02685b654547d1bdba7fc",
   "pins" : [
     {
       "identity" : "swift-asn1",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "6f70fa9eab24c1fd982af18c281c4525d05e3095",
         "version" : "4.2.0"
+      }
+    },
+    {
+      "identity" : "swiftcbor",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/valpackett/SwiftCBOR.git",
+      "state" : {
+        "revision" : "fd929a6d8f7651ce0f63fc99397fd5762358cc29",
+        "version" : "0.6.0"
       }
     }
   ],

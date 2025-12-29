@@ -50,7 +50,7 @@ public protocol SendGroupInvitation {
 
 //Simplified set of operations
 public protocol SenderGroupInterface {
-    associatedtype Archive: Sendable
+    associatedtype Archive: Sendable, Codable
     init(archive: Archive) throws
     var archive: Archive { get throws }
     static func create(myCredential: Data) throws -> Archive
@@ -69,13 +69,6 @@ public protocol SenderGroupInterface {
     //state
     func currentEpoch() -> UInt64
     func recipients() throws -> [Data]
-}
-
-extension SenderGroupInterface {
-    init?(archive: Archive?) throws {
-        guard let archive else { return nil }
-        try self.init(archive: archive)
-    }
 }
 
 public protocol ReceiveGroupInterface {

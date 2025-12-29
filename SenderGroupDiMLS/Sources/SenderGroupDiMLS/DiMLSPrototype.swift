@@ -30,7 +30,7 @@ public actor DiMLSPrototype<C: DiMLSCredential, M: SendGroupMLSInterface> {
     private var pendingState: PendingState
 
     //Sending Group
-    private var sendingGroup: M.SenderGroup?
+    private var sendingState: SendingState
 
     init(
         myCredential: C,
@@ -38,14 +38,14 @@ public actor DiMLSPrototype<C: DiMLSCredential, M: SendGroupMLSInterface> {
         remoteStates: [ReferenceID: RemoteState],
         previouslyRemoved: [ReferenceID],
         pendingState: PendingState,
-        sendingGroup: M.SenderGroup.Archive?
+        sendingState: SendingState.Archive
     ) throws {
         self.myCredential = myCredential
         self.totalGroup = totalGroup
         self.remoteStates = remoteStates
         self.previouslyRemoved = previouslyRemoved
         self.pendingState = pendingState
-        self.sendingGroup = try .init(archive: sendingGroup)
+        self.sendingState = try .init(archive: sendingState)
     }
 
     public init(archive: Archive) throws {
@@ -55,15 +55,17 @@ public actor DiMLSPrototype<C: DiMLSCredential, M: SendGroupMLSInterface> {
             remoteStates: archive.remoteStates.mapValues { .init(archive: $0) },
             previouslyRemoved: archive.previouslyRemoved,
             pendingState: .init(archive: archive.pendingState),
-            sendingGroup: archive.sendingGroup
+            sendingState: archive.sendingGroup
         )
     }
 
     func lazySendingGroup() throws -> M.SenderGroup {
-        if let sendingGroup { return sendingGroup }
-        sendingGroup = try createSendGroup()
-
-        return try sendingGroup.tryUnwrap
+        switch sendingState {
+        case .queued(let array):
+            try createSendGroup()
+        case .group(let senderGroup):
+            senderGroup
+        }
     }
 
     private func createSendGroup() throws -> M.SenderGroup {
@@ -86,7 +88,7 @@ extension DiMLSPrototype: DiMLS.Group {
         let remoteStates: [ReferenceID: RemoteState.Archive]
         let previouslyRemoved: [ReferenceID]
         let pendingState: PendingState.Archive
-        let sendingGroup: M.SenderGroup.Archive?
+        let sendingGroup: SendingState.Archive
     }
 
     public var archive: Archive {
@@ -97,7 +99,7 @@ extension DiMLSPrototype: DiMLS.Group {
                 remoteStates: remoteStates.mapValues(\.archive),
                 previouslyRemoved: previouslyRemoved,
                 pendingState: pendingState.archive,
-                sendingGroup: try sendingGroup?.archive
+                sendingGroup: try sendingState.archive
             )
         }
     }
@@ -134,7 +136,9 @@ extension DiMLSPrototype: DiMLS.Group {
             remoteStates: [:],
             previouslyRemoved: [],
             pendingState: .create(),
-            sendingGroup: try M.SenderGroup.create(myCredential: myCredential.encoded)
+            sendingState: .group(
+                try M.SenderGroup.create(myCredential: myCredential.encoded)
+            )
         )
     }
 
@@ -158,7 +162,7 @@ extension DiMLSPrototype: DiMLS.Group {
             remoteStates: [senderCredential.referenceId: try .init(receiveGroup: receivedGroup)],
             previouslyRemoved: diMlsWelcome.previouslyRemoved,
             pendingState: .create(),
-            sendingGroup: nil  //lazily create
+            sendingState: .queued([])  //lazily create
         )
     }
 
@@ -300,6 +304,7 @@ extension DiMLSPrototype {
 
         if !newRemotes.isEmpty {
             let welcome = try (welcome.tryUnwrap)
+            
             for newRemote in newRemotes {
                 guard remoteStates[newRemote] == nil else {
                     throw SenderGroupError.duplicateMember

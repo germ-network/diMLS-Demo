@@ -11,6 +11,7 @@ public enum SenderGroupError: Error {
     case unsupported
     case notImplemented
     case duplicateCredentialRestore
+    case incorrectSendState
     //operations
     case addExistingMember
     case reAddNotAllowed
@@ -26,6 +27,7 @@ extension SenderGroupError: LocalizedError {
         case .unsupported: "Unsupported"
         case .notImplemented: "Not Implemented"
         case .duplicateCredentialRestore: "Duplicate Credential Restore"
+        case .incorrectSendState: "Incorrect send state"
         case .addExistingMember: "Add Existing Member"
         case .reAddNotAllowed: "Re-Add Not Allowed"
         case .notCurrentMember: "Not Current Member"
