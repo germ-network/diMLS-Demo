@@ -9,7 +9,7 @@ import DiMLS
 import Foundation
 import os
 
-public actor SenderGroup<C: DiMLSCredential, M: SendGroupMLSInterface> {
+public actor DiMLSPrototype<C: DiMLSCredential, M: SendGroupMLSInterface> {
     //for conciseness
     public typealias ReferenceID = DiMLS.ReferenceID
     typealias EpochID = DiMLS.EpochID
@@ -67,11 +67,19 @@ public actor SenderGroup<C: DiMLSCredential, M: SendGroupMLSInterface> {
     }
 
     private func createSendGroup() throws -> M.SenderGroup {
+        //mirroring my own creation, create an empty group, then
+        //add members and queue the welcome
+        let sendingGroup = try M.SenderGroup.create(
+            myCredential: myCredential.encoded
+        )
+        
+        //queue the adds
+        
         throw SenderGroupError.notImplemented
     }
 }
 
-extension SenderGroup: DiMLS.Group {
+extension DiMLSPrototype: DiMLS.Group {
     public struct Archive: Sendable {
         let myCredential: C
         let totalGroup: [ReferenceID]
@@ -119,7 +127,7 @@ extension SenderGroup: DiMLS.Group {
         throw SenderGroupError.notImplemented
     }
 
-    public static func create(myCredential: C) throws -> SenderGroup<C, M> {
+    public static func create(myCredential: C) throws -> DiMLSPrototype<C, M> {
         try .init(
             myCredential: myCredential,
             totalGroup: [],
@@ -133,7 +141,7 @@ extension SenderGroup: DiMLS.Group {
     public static func create(
         receivedGroup: M.ReceiveGroup.Archive,
         diMlsWelcome: DiMLS.Welcome
-    ) throws -> SenderGroup<C, M> {
+    ) throws -> DiMLSPrototype<C, M> {
         let (myCredential, sender, recipients) = try M.ReceiveGroup.createBundleFrom(
             receivedGroup: receivedGroup,
             diMlsWelcome: diMlsWelcome
@@ -200,7 +208,7 @@ extension SenderGroup: DiMLS.Group {
     }
 }
 
-extension SenderGroup {
+extension DiMLSPrototype {
     private func validAdd(member: C) throws {
         //already a member?
         guard !totalGroup.contains(member.referenceId) else {

@@ -22,7 +22,7 @@ struct SendGroupGermTest {
     }
 
     @Test func testGermDiMLSLifecycle() async throws {
-        let alexGroup = try SenderGroup<TieredCredential, MlsRsSendGroup>.create(
+        let alexGroup = try DiMLSPrototype<TieredCredential, MlsRsSendGroup>.create(
             myCredential: TieredCredential.mock()
         )
 

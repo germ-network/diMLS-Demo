@@ -20,7 +20,7 @@ struct SendGroupTest {
     }
 
     @Test func testDiMLSLifecycle() async throws {
-        let alexGroup = try SenderGroup<TieredCredential, MlsRsSendGroup>.create(
+        let alexGroup = try DiMLSPrototype<TieredCredential, MlsRsSendGroup>.create(
             myCredential: TieredCredential.mock()
         )
 
@@ -54,7 +54,7 @@ struct SendGroupTest {
 
         //here the app uses the groupArchive groupId to determine this is its
         //first view of the total group, and constructs a bundle
-        let bobDiGroup = try SenderGroup<TieredCredential, MlsRsSendGroup>.create(
+        let bobDiGroup = try DiMLSPrototype<TieredCredential, MlsRsSendGroup>.create(
             receivedGroup: groupArchive,
             diMlsWelcome: .init(
                 bundleId: SymmetricKey(size: .bits128).dataRepresentation,

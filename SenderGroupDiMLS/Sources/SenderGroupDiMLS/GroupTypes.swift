@@ -8,7 +8,7 @@
 import DiMLS
 import Foundation
 
-extension SenderGroup {
+extension DiMLSPrototype {
     //what do I know about their view, and what is in-flight state to them
     //doesn't yet store the first epoch they were added to
     final class RemoteState {
