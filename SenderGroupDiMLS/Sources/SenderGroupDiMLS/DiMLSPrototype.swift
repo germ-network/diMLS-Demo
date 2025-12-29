@@ -61,7 +61,7 @@ public actor DiMLSPrototype<C: DiMLSCredential, M: SendGroupMLSInterface> {
 
     func lazySendingGroup() throws -> M.SenderGroup {
         switch sendingState {
-        case .queued(let array):
+        case .queued(_):
             try createSendGroup()
         case .group(let senderGroup):
             senderGroup
@@ -69,15 +69,37 @@ public actor DiMLSPrototype<C: DiMLSCredential, M: SendGroupMLSInterface> {
     }
 
     private func createSendGroup() throws -> M.SenderGroup {
+        let keyPackages = try sendingState.asQueued
+        guard totalGroup.count == keyPackages.count + 1 else {
+            throw SenderGroupError.incorrectSendState
+        }
+
         //mirroring my own creation, create an empty group, then
         //add members and queue the welcome
-        let sendingGroup = try M.SenderGroup.create(
-            myCredential: myCredential.encoded
+        let (sendingGroupArchive, _welcome, currentEpoch) = try M.SenderGroup.create(
+            myCredential: myCredential.encoded,
+            adding: .init(keyPackages.values)
         )
-        
-        //queue the adds
-        
-        throw SenderGroupError.notImplemented
+
+        let welcome = try _welcome.tryUnwrap
+
+        for memberId in keyPackages.keys {
+            if let remoteState = remoteStates[memberId] {
+                try remoteState.queue(
+                    welcome: welcome,
+                    myEpoch: currentEpoch
+                )
+            } else {
+                remoteStates[memberId] = .new(
+                    welcomeMessage: welcome,
+                    myEpoch: currentEpoch
+                )
+            }
+        }
+
+        sendingState = .group(try .init(archive: sendingGroupArchive))
+
+        return try sendingState.asGroup
     }
 }
 
@@ -137,13 +159,15 @@ extension DiMLSPrototype: DiMLS.Group {
             previouslyRemoved: [],
             pendingState: .create(),
             sendingState: .group(
-                try M.SenderGroup.create(myCredential: myCredential.encoded)
+                try M.SenderGroup
+                    .create(myCredential: myCredential.encoded, adding: []).0
             )
         )
     }
 
     public static func create(
         receivedGroup: M.ReceiveGroup.Archive,
+        keyPackages: [ReferenceID: Data],
         diMlsWelcome: DiMLS.Welcome
     ) throws -> DiMLSPrototype<C, M> {
         let (myCredential, sender, recipients) = try M.ReceiveGroup.createBundleFrom(
@@ -162,7 +186,7 @@ extension DiMLSPrototype: DiMLS.Group {
             remoteStates: [senderCredential.referenceId: try .init(receiveGroup: receivedGroup)],
             previouslyRemoved: diMlsWelcome.previouslyRemoved,
             pendingState: .create(),
-            sendingState: .queued([])  //lazily create
+            sendingState: .queued(keyPackages)  //lazily create
         )
     }
 
@@ -304,7 +328,7 @@ extension DiMLSPrototype {
 
         if !newRemotes.isEmpty {
             let welcome = try (welcome.tryUnwrap)
-            
+
             for newRemote in newRemotes {
                 guard remoteStates[newRemote] == nil else {
                     throw SenderGroupError.duplicateMember

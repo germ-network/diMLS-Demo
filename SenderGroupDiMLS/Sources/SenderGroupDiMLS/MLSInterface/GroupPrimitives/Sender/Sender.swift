@@ -14,10 +14,27 @@ public final class SendGroupMLSSender {
     let mlsGroup: GroupFfi
     let identityProvider: SenderIdentityProvider
 
-    public static func create(myCredential: Data) throws -> Archive {
+    //returns the welcome
+    public static func create(
+        myCredential: Data,
+        adding: [Data]
+    ) throws -> (Archive, Data?, UInt64) {
+        let remoteMembers =
+            try adding
+            .map {
+                try MessageFfi(bytes: $0)
+                    .intoKeyPackage()
+                    .getLeafNodeSigningIdentity()
+                    .basicCredential()
+                    .tryUnwrap
+            }
+
+        let remoteMemberSet = Set(remoteMembers)
+        assert(remoteMemberSet.count == remoteMembers.count)
+
         let identityProvider = SenderIdentityProvider(
             myCredential: myCredential,
-            remoteParties: []
+            remoteParties: remoteMemberSet
         )
 
         let newClient = try Client.create(
@@ -29,13 +46,38 @@ public final class SendGroupMLSSender {
             groupId: SymmetricKey(size: .bits128).dataRepresentation
         )
 
+        if adding.isEmpty {
+            try mlsGroup.writeToStorage()
+            let groupStorage = try newClient.managedStore.groupArchive()
+
+            return (
+                Archive(
+                    client: newClient.archive,
+                    mlsGroup: groupStorage,
+                    recipients: .init()
+                ),
+                nil,
+                mlsGroup.currentEpoch()
+            )
+        }
+
+        let commitOutput = try mlsGroup.addMembers(
+            keyPackages: try adding.map { try .init(bytes: $0) }
+        )
+
+        assert(commitOutput.welcomeMessage != nil)
+
         try mlsGroup.writeToStorage()
         let groupStorage = try newClient.managedStore.groupArchive()
 
-        return Archive(
-            client: newClient.archive,
-            mlsGroup: groupStorage,
-            recipients: .init()
+        return (
+            Archive(
+                client: newClient.archive,
+                mlsGroup: groupStorage,
+                recipients: .init()
+            ),
+            try commitOutput.welcomeMessage?.toBytes(),
+            mlsGroup.currentEpoch()
         )
     }
 

@@ -30,6 +30,7 @@ extension DiMLS {
         //bootstrap a bundle from a received group
         static func create(
             receivedGroup: ReceiveGroupArchive,
+            keyPackages: [ReferenceID: Data],
             diMlsWelcome: Welcome
         ) throws -> Self
 

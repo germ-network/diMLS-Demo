@@ -40,6 +40,13 @@ extension DiMLSPrototype {
             self.inFlightCommits = []
         }
 
+        func queue(welcome: Data, myEpoch: EpochID) throws {
+            guard inFlightCommits.isEmpty else {
+                throw SenderGroupError.incorrectReceiveState
+            }
+            inFlightCommits = [.init(epoch: myEpoch, commitMessage: welcome)]
+        }
+
         private init(
             group: M.ReceiveGroup?,
             epochs: [Epoch],

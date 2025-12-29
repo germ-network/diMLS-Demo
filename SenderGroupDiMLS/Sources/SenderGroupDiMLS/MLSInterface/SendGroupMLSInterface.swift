@@ -53,7 +53,12 @@ public protocol SenderGroupInterface {
     associatedtype Archive: Sendable, Codable
     init(archive: Archive) throws
     var archive: Archive { get throws }
-    static func create(myCredential: Data) throws -> Archive
+
+    //returns welcome message if adding is nonempty
+    static func create(
+        myCredential: Data,
+        adding: [Data]
+    ) throws -> (Archive, Data?, UInt64)
 
     // application messages only
     func encrypt(

@@ -11,10 +11,12 @@ import SenderGroupDiMLS
 import Testing
 
 struct SendGroupTest {
+    let alex: SenderInvitation<TieredCredential, MlsRsSendGroup>
     let bob: SenderInvitation<TieredCredential, MlsRsSendGroup>
     let chris: SenderInvitation<TieredCredential, MlsRsSendGroup>
 
     init() throws {
+        alex = try .create(credential: .mock())
         bob = try .create(credential: .mock())
         chris = try .create(credential: .mock())
     }
@@ -47,31 +49,40 @@ struct SendGroupTest {
             encryptedAppWelcome.recipients[bobKeyPackage.credential]?.first
         )
 
-        let (usedKeyPackage, groupArchive) = try await bob.process(
+        //MARK: Bob group setup
+        let (usedKeyPackage, receivedAlexGroupArchive) = try await bob.process(
             mlsWelcome: bobWelcome,
             keyPackageId: nil
         )
 
+        //we don't allow the application to proceed unless they can
+        //obtain a keypackage for everyone in that group
+        let (alexKeyPackage, _) = try await alex.currentKeyPackage
+
         //here the app uses the groupArchive groupId to determine this is its
         //first view of the total group, and constructs a bundle
         let bobDiGroup = try DiMLSPrototype<TieredCredential, MlsRsSendGroup>.create(
-            receivedGroup: groupArchive,
+            receivedGroup: receivedAlexGroupArchive,
+            keyPackages: [
+                alexKeyPackage.credential.referenceId: alexKeyPackage.keyPackage,
+                chrisKeyPackage.credential.referenceId: chrisKeyPackage.keyPackage,
+            ],
             diMlsWelcome: .init(
                 bundleId: SymmetricKey(size: .bits128).dataRepresentation,
                 previouslyRemoved: [],
                 appContext: .init()
             )
         )
-        
+
         #expect(await bobDiGroup.totalGroup.count == 3)
-        
+
         //bob lazily constructs his send group based on what he's observed of the total group
         let bobJoinMessage = "Hello all (Alex and Chris) from Bob"
         let encryptedBobJoin = try await bobDiGroup.encryptWithCommits(
             plaintext: bobJoinMessage.utf8Data,
             authenticating: .init()
         )
-        
+
     }
 }
 
