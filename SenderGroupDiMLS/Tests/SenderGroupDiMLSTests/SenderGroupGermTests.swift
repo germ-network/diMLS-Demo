@@ -13,21 +13,16 @@ import Testing
 //ensure the API works for Germ additions of staple and header encrypt
 //AppWelcome is transmitted over the wire
 struct SendGroupGermTest {
-    let bob: SenderInvitation<TieredCredential, MlsRsSendGroup>
-    let chris: SenderInvitation<TieredCredential, MlsRsSendGroup>
-
-    init() throws {
-        bob = try .create(credential: .mock())
-        chris = try .create(credential: .mock())
-    }
-
     @Test func testGermDiMLSLifecycle() async throws {
-        let alexGroup = try DiMLSPrototype<TieredCredential, MlsRsSendGroup>.create(
-            myCredential: TieredCredential.mock()
+        let env = try TestEnvironment(
+            type: DiMLSPrototype<TieredCredential, MlsRsSendGroup>.self,
+            mockCredentialFactory: TieredCredential.mock
         )
 
-        let (bobKeyPackage, _) = try await bob.currentKeyPackage
-        let (chrisKeyPackage, _) = try await chris.currentKeyPackage
+        let alexGroup = try await env.alex.createGroup()
+
+        let (_, bobKeyPackage) = try await env.bob.currentKeyPackage
+        let (_, chrisKeyPackage) = try await env.chris.currentKeyPackage
 
         try await alexGroup.stageAdd(member: bobKeyPackage)
         try await alexGroup.stageAdd(member: chrisKeyPackage)
@@ -49,7 +44,7 @@ struct SendGroupGermTest {
             encryptedAppWelcome.recipients[bobKeyPackage.credential]?.first
         )
 
-        let (usedKeyPackage, groupArchive) = try await bob.process(
+        let (usedKeyPackage, groupArchive) = try await env.bob.process(
             mlsWelcome: bobWelcome,
             keyPackageId: nil
         )

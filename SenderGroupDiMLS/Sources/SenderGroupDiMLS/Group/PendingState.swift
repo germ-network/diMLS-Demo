@@ -14,7 +14,7 @@ import os
 
 //remote state changes can make staged actions redundant, but should not come into conflict in ways that require user intervention
 
-extension DiMLSPrototype {
+extension DiMLSPrototype.Group {
     class PendingState {
         var applicationRequestsNewKeyDistribution: Bool
         var pendingLocalOps: [DiMLS.ReferenceID: DiMLSOperations<C>]
@@ -64,7 +64,7 @@ extension DiMLSPrototype {
     }
 }
 
-extension DiMLSPrototype.PendingState {
+extension DiMLSPrototype.Group.PendingState {
     var commitNeeded: Bool {
         applicationRequestsNewKeyDistribution || !pendingLocalOps.isEmpty
             || !pendingFollowOps.isEmpty

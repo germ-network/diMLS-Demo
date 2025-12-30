@@ -194,7 +194,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
     }
 }
 
-extension MlsRsSendGroupInvitation {
+extension MlsRsSendGroupInvitation: Archivable {
     public struct Archive: Sendable, Codable {
         let client: MLSClientWrapper.Archive
         let currentKeyPackageId: DiMLS.KeyPackageId

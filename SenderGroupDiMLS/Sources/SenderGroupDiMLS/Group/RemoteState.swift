@@ -8,7 +8,7 @@
 import DiMLS
 import Foundation
 
-extension DiMLSPrototype {
+extension DiMLSPrototype.Group {
     //what do I know about their view, and what is in-flight state to them
     //doesn't yet store the first epoch they were added to
     final class RemoteState {

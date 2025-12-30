@@ -10,9 +10,9 @@ import Foundation
 
 //if we lazily construct a group then we have a pre-construction
 //state where we queue up
-extension DiMLSPrototype {
+extension DiMLSPrototype.Group {
     enum SendingState {
-        case queued([ReferenceID: Data])
+        case queued([DiMLS.ReferenceID: Data])
         case group(M.SenderGroup)
 
         var asGroup: M.SenderGroup {
@@ -24,7 +24,7 @@ extension DiMLSPrototype {
             }
         }
 
-        var asQueued: [ReferenceID: Data] {
+        var asQueued: [DiMLS.ReferenceID: Data] {
             get throws {
                 guard case .queued(let keyPackageDatum) = self else {
                     throw SenderGroupError.incorrectSendState
@@ -36,7 +36,7 @@ extension DiMLSPrototype {
     }
 }
 
-extension DiMLSPrototype.SendingState {
+extension DiMLSPrototype.Group.SendingState {
     enum Archive: Sendable, Codable {
         case queued([DiMLS.ReferenceID: Data])
         case group(M.SenderGroup.Archive)

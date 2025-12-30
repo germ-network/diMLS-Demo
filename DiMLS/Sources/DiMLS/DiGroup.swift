@@ -9,7 +9,7 @@ import Foundation
 
 //higher level abstraction for the Local /
 extension DiMLS {
-    public protocol Group: Actor {
+    public protocol DiGroup: Actor {
         associatedtype Credential: DiMLSCredential
         associatedtype Archive: Sendable
         associatedtype ReceiveGroupArchive
@@ -72,7 +72,7 @@ extension DiMLS {
 }
 
 //full-featured compound api's
-extension DiMLS.Group {
+extension DiMLS.DiGroup {
     public func encryptWithCommits(
         plaintext: Data,
         authenticating: Data

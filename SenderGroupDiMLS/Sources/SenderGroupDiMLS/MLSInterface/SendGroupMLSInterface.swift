@@ -17,14 +17,11 @@ public protocol SendGroupMLSInterface {
     associatedtype ReceiveGroup: ReceiveGroupInterface
 }
 
-public protocol SendGroupInvitation {
+public protocol SendGroupInvitation: Archivable {
     associatedtype ReceiveGroup: ReceiveGroupInterface
-    associatedtype Archive: Sendable
-
-    init(archive: Archive) throws
-    var archive: Archive { get }
 
     static func create(credential: Data) throws -> Archive
+    var archive: Archive { get throws }
 
     var currentKeyPackage:
         (

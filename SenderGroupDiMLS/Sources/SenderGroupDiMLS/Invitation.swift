@@ -9,23 +9,19 @@ import Crypto
 import DiMLS
 import Foundation
 
-public actor SenderInvitation<C: DiMLSCredential, M: SendGroupMLSInterface> {
+public final class SenderInvitation<C: DiMLSCredential, M: SendGroupMLSInterface> {
     //keep the archive and restore as necessary
-    let credential: C
     let mlsInvitation: M.Invitation
 
     public static func create(credential: C) throws -> Self {
         try .init(
-            credential: credential,
             mlsInvitation: try M.Invitation.create(credential: credential.encoded)
         )
     }
 
     private init(
-        credential: C,
         mlsInvitation: M.Invitation.Archive
     ) throws {
-        self.credential = credential
         self.mlsInvitation = try .init(archive: mlsInvitation)
     }
 
@@ -50,26 +46,33 @@ public actor SenderInvitation<C: DiMLSCredential, M: SendGroupMLSInterface> {
     }
 }
 
-extension SenderInvitation: DiMLS.Invitation {
+extension SenderInvitation: Archivable {
+    public struct Archive: Codable, Sendable {
+        let mlsInvitation: M.Invitation.Archive
+    }
+
+    public convenience init(archive: Archive) throws {
+        try self.init(
+            mlsInvitation: archive.mlsInvitation
+        )
+    }
+
+    public var archive: Archive {
+        get throws {
+            .init(
+                mlsInvitation: try mlsInvitation.archive
+            )
+        }
+    }
+}
+
+extension SenderInvitation: DiMLS.DiInvitation {
     public typealias Credential = C
     //    public typealias Group = SenderGroup<C, M>
 
-    public var currentKeyPackage:
-        (
-            DiMLS.CredentialedKeyPackage<C>,
-            Data
-        )
-    {
+    public var currentKeyPackage: (keyPackageId: Data, keyPackageMessage: Data) {
         get throws {
-            let (keyPackageId, keyPackageMessage) = try mlsInvitation.currentKeyPackage
-
-            return (
-                .init(
-                    credential: credential,
-                    keyPackage: keyPackageMessage
-                ),
-                keyPackageId
-            )
+            try mlsInvitation.currentKeyPackage
         }
     }
 
