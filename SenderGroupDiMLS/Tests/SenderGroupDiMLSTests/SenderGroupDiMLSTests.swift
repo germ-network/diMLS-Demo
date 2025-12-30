@@ -83,7 +83,7 @@ struct SendGroupTest {
             )
         )
 
-        #expect(await bobDiGroup.totalGroup.count == 3)
+        #expect(await bobDiGroup.totalCount == 3)
 
         //bob lazily constructs his send group based on what he's observed of the total group
         let bobJoinMessage = "Hello all (Alex and Chris) from Bob"

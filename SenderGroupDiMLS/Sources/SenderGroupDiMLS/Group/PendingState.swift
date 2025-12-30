@@ -40,26 +40,30 @@ extension DiMLSPrototype.Group {
         }
 
         //MARK: Archive
-        struct Archive: Sendable {
+        struct Archive: Sendable, Codable {
             let applicationRequestsNewKeyDistribution: Bool
-            let pendingLocalOps: [DiMLS.ReferenceID: DiMLSOperations<C>]
+            let pendingLocalOps: [DiMLS.ReferenceID: DiMLSOperations<C>.Archive]
             //this includes incorporating PCS updates
-            let pendingFollowOps: [DiMLS.ReferenceID: DiMLSOperations<C>]
+            let pendingFollowOps: [DiMLS.ReferenceID: DiMLSOperations<C>.Archive]
         }
 
-        init(archive: Archive) {
+        init(archive: Archive) throws {
             self.applicationRequestsNewKeyDistribution =
                 archive.applicationRequestsNewKeyDistribution
-            self.pendingLocalOps = archive.pendingLocalOps
-            self.pendingFollowOps = archive.pendingFollowOps
+            self.pendingLocalOps = try archive.pendingLocalOps
+                .mapValues { try .init(archive: $0) }
+            self.pendingFollowOps = try archive.pendingFollowOps
+                .mapValues { try .init(archive: $0) }
         }
 
         var archive: Archive {
-            .init(
-                applicationRequestsNewKeyDistribution: applicationRequestsNewKeyDistribution,
-                pendingLocalOps: pendingLocalOps,
-                pendingFollowOps: pendingFollowOps
-            )
+            get throws {
+                .init(
+                    applicationRequestsNewKeyDistribution: applicationRequestsNewKeyDistribution,
+                    pendingLocalOps: try pendingLocalOps.mapValues { try $0.archive },
+                    pendingFollowOps: try pendingFollowOps.mapValues { try $0.archive },
+                )
+            }
         }
     }
 }

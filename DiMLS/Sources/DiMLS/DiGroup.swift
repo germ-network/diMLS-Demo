@@ -21,7 +21,8 @@ extension DiMLS {
         ///view of the total group membership, using the reference id
         ///Next outgoing message should align local state (internal)
         ///with observed total state
-        var totalGroup: [DiMLS.ReferenceID] { get }
+        //        var totalGroup: TotalGroup { get }
+        var totalCount: Int { get }
 
         ///DiGgroup Operations
         ///create an empty group with myself
@@ -98,9 +99,19 @@ extension DiMLS.DiGroup {
     }
 }
 
+//we have a generic (Credential) and a non-generic and could simplify them
 public enum DiMLSOperations<C: DiMLSCredential>: Sendable {
     case add(DiMLS.CredentialedKeyPackage<C>)
     case delete(C, at: UInt64)
+
+    public init(archive: Archive) throws {
+        switch archive {
+        case .add(let archive):
+            self = .add(try .init(archive: archive))
+        case .delete(let data, let at):
+            self = .delete(try .init(encoded: data), at: at)
+        }
+    }
 
     public var description: String {
         switch self {
@@ -113,3 +124,21 @@ public enum DiMLSOperations<C: DiMLSCredential>: Sendable {
 }
 
 extension DiMLSOperations: Hashable {}
+
+extension DiMLSOperations: Archivable {
+    public enum Archive: Codable, Sendable {
+        case add(DiMLS.CredentialedKeyPackage<C>.Archive)
+        case delete(Data, at: UInt64)
+    }
+
+    public var archive: Archive {
+        get throws {
+            switch self {
+            case .add(let credentialedKeyPackage):
+                .add(credentialedKeyPackage.archive)
+            case .delete(let c, let at):
+                .delete(c.encoded, at: at)
+            }
+        }
+    }
+}

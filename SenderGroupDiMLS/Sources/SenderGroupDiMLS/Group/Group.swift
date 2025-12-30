@@ -17,7 +17,7 @@ extension DiMLSPrototype {
 
         //MARK: Membership
         var myCredential: C
-        public var totalGroup: [ReferenceID]
+        public var totalGroup: TotalGroup
 
         //MARK: remote state
         var remoteStates: [ReferenceID: RemoteState]
@@ -35,7 +35,7 @@ extension DiMLSPrototype {
 
         init(
             myCredential: C,
-            totalGroup: [ReferenceID],
+            totalGroup: TotalGroup,
             remoteStates: [ReferenceID: RemoteState],
             previouslyRemoved: [ReferenceID],
             pendingState: PendingState,
@@ -51,9 +51,9 @@ extension DiMLSPrototype {
 
         public init(archive: Archive) throws {
             try self.init(
-                myCredential: archive.myCredential,
-                totalGroup: archive.totalGroup,
-                remoteStates: archive.remoteStates.mapValues { .init(archive: $0) },
+                myCredential: try .init(encoded: archive.myCredential),
+                totalGroup: .init(archive: archive.totalGroup),
+                remoteStates: archive.remoteStates.mapValues { try .init(archive: $0) },
                 previouslyRemoved: archive.previouslyRemoved,
                 pendingState: .init(archive: archive.pendingState),
                 sendingState: archive.sendingGroup
@@ -105,32 +105,16 @@ extension DiMLSPrototype {
 }
 
 extension DiMLSPrototype.Group: DiMLS.DiGroup {
-    public struct Archive: Sendable {
-        let myCredential: C
-        let totalGroup: [ReferenceID]
-        let remoteStates: [ReferenceID: RemoteState.Archive]
-        let previouslyRemoved: [ReferenceID]
-        let pendingState: PendingState.Archive
-        let sendingGroup: SendingState.Archive
-    }
-
-    public var archive: Archive {
-        get throws {
-            .init(
-                myCredential: myCredential,
-                totalGroup: totalGroup,
-                remoteStates: remoteStates.mapValues(\.archive),
-                previouslyRemoved: previouslyRemoved,
-                pendingState: pendingState.archive,
-                sendingGroup: try sendingState.archive
-            )
-        }
-    }
-
     public typealias Invitation = SenderInvitation<C, M>
 
+    public var totalCount: Int {
+        totalGroup.count
+    }
+
     public func stageAdd(member: DiMLS.CredentialedKeyPackage<C>) throws {
-        try validAdd(member: member.credential)
+        guard totalGroup.canAdd(member.credential.referenceId) else {
+            throw SenderGroupError.unsupported
+        }
         try pendingState.stageAdd(member: member)
 
     }
@@ -155,7 +139,10 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     public static func create(myCredential: C) throws -> Self {
         try .init(
             myCredential: myCredential,
-            totalGroup: [],
+            totalGroup: .init(
+                knownGroup: .init([myCredential.referenceId]),
+                removed: [:]
+            ),
             remoteStates: [:],
             previouslyRemoved: [],
             pendingState: .create(),
@@ -176,6 +163,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
             diMlsWelcome: diMlsWelcome
         )
 
+        //TODO: GER-1264 we need to pass in the premanently removed members
         let totalGroup = try (Array(recipients) + [myCredential])
             .map { try C(encoded: $0).referenceId }
 
@@ -183,7 +171,10 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
         return try .init(
             myCredential: try .init(encoded: myCredential),
-            totalGroup: totalGroup,
+            totalGroup: .init(
+                knownGroup: .init(totalGroup),
+                removed: [:]
+            ),
             remoteStates: [senderCredential.referenceId: try .init(receiveGroup: receivedGroup)],
             previouslyRemoved: diMlsWelcome.previouslyRemoved,
             pendingState: .create(),
@@ -237,20 +228,31 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     }
 }
 
-extension DiMLSPrototype.Group {
-    private func validAdd(member: C) throws {
-        //already a member?
-        guard !totalGroup.contains(member.referenceId) else {
-            throw SenderGroupError.addExistingMember
-        }
-        //previously removed?
-        guard !previouslyRemoved.contains(member.referenceId) else {
-            throw SenderGroupError.reAddNotAllowed
-        }
-
-        //could dedupe with pendingFollowOps, or defer to commit creation
+extension DiMLSPrototype.Group: Archivable {
+    public struct Archive: Sendable, Codable {
+        let myCredential: Data
+        let totalGroup: TotalGroup.Archive
+        let remoteStates: [ReferenceID: RemoteState.Archive]
+        let previouslyRemoved: [ReferenceID]
+        let pendingState: PendingState.Archive
+        let sendingGroup: SendingState.Archive
     }
 
+    public var archive: Archive {
+        get throws {
+            .init(
+                myCredential: myCredential.encoded,
+                totalGroup: totalGroup.archive,
+                remoteStates: remoteStates.mapValues(\.archive),
+                previouslyRemoved: previouslyRemoved,
+                pendingState: try pendingState.archive,
+                sendingGroup: try sendingState.archive
+            )
+        }
+    }
+}
+
+extension DiMLSPrototype.Group {
     ///returns the last known epoch of the member to be removed
     private func validDelete(member: C) throws -> UInt64 {
         guard let remoteState = remoteStates[member.referenceId] else {

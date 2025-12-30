@@ -45,6 +45,10 @@ public enum DiMLS {
         public let recipients: [C: [Data]]
     }
 
+    //in theory, C should be contained in and extractable from the keyPackage,
+    //but that requires knowledge of the implementation. For modularity we
+    //save it in the bare so we can reason about it before reaching into
+    //the MLS implementation
     public struct CredentialedKeyPackage<C: DiMLSCredential>: Hashable, Sendable {
         public let credential: C
         public let keyPackage: Data  // MLS Keypackage message
@@ -56,5 +60,21 @@ public enum DiMLS {
             self.credential = credential
             self.keyPackage = keyPackage
         }
+
+        public init(archive: Archive) throws {
+            self.credential = try .init(encoded: archive.credential)
+            self.keyPackage = archive.keyPackage
+        }
+    }
+}
+
+extension DiMLS.CredentialedKeyPackage: Archivable {
+    public struct Archive: Sendable, Codable {
+        let credential: Data
+        let keyPackage: Data
+    }
+
+    var archive: Archive {
+        .init(credential: credential.encoded, keyPackage: keyPackage)
     }
 }

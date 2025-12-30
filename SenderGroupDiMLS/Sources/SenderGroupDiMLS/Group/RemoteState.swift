@@ -60,15 +60,15 @@ extension DiMLSPrototype.Group {
         }
 
         //MARK: Archive
-        init(archive: Archive) {
-            self.epochs = archive.epochs
+        init(archive: Archive) throws {
+            self.epochs = try archive.epochs.map { try .init(archive: $0) }
             self.lastKnownMyEpoch = archive.lastKnownMyEpoch
             self.inFlightCommits = archive.inFlightCommits
         }
 
         //TODO: actually need epoch archive
-        struct Archive: Sendable {
-            let epochs: [Epoch]  //oldest to newest
+        struct Archive: Sendable, Codable {
+            let epochs: [Epoch.Archive]  //oldest to newest
             let lastKnownMyEpoch: EpochID?
 
             //in order oldest to newest
@@ -77,7 +77,7 @@ extension DiMLSPrototype.Group {
 
         var archive: Archive {
             .init(
-                epochs: epochs,
+                epochs: epochs.map(\.archive),
                 lastKnownMyEpoch: lastKnownMyEpoch,
                 inFlightCommits: inFlightCommits
             )
@@ -100,6 +100,27 @@ extension DiMLSPrototype.Group {
         //and we can wall off the epoch-indexed storage mls-rs needs
 
         // should be an object type
+
+        init(
+            senderCredential: C,
+            recipients: [ReferenceID: C],
+            epochCounter: EpochID,
+            dependsOn: [ReferenceID: EpochID]
+        ) {
+            self.senderCredential = senderCredential
+            self.recipients = recipients
+            self.epochCounter = epochCounter
+            self.dependsOn = dependsOn
+        }
+
+        public init(archive: Archive) throws {
+            self.init(
+                senderCredential: try .init(encoded: archive.senderCredential),
+                recipients: try archive.recipients.mapValues { try .init(encoded: $0) },
+                epochCounter: archive.epochCounter,
+                dependsOn: archive.dependsOn
+            )
+        }
     }
 
     struct EncryptOutput {
@@ -118,7 +139,7 @@ extension DiMLSPrototype.Group {
         let dependencies: [ReferenceID: UInt64]
     }
 
-    struct MyCommit {
+    struct MyCommit: Codable, Sendable {
         let epoch: UInt64
         //could be an MLS welcome
         let commitMessage: Data
@@ -162,5 +183,24 @@ extension DiMLSPrototype.Group {
                 )
             }
         }
+    }
+}
+
+extension DiMLSPrototype.Group.Epoch: Archivable {
+    public struct Archive: Codable, Sendable {
+        let senderCredential: Data
+        let recipients: [DiMLS.ReferenceID: Data]
+        let epochCounter: DiMLS.EpochID
+        let dependsOn: [DiMLS.ReferenceID: DiMLS.EpochID]
+
+    }
+
+    var archive: Archive {
+        .init(
+            senderCredential: senderCredential.encoded,
+            recipients: recipients.mapValues(\.encoded),
+            epochCounter: epochCounter,
+            dependsOn: dependsOn
+        )
     }
 }
