@@ -87,6 +87,26 @@ extension UInt32 {
     }
 }
 
+extension UInt64 {
+    var dataRepresentation: Data {
+        var endian = bigEndian
+        return Data(bytes: &endian, count: MemoryLayout<UInt64>.size)
+    }
+
+    init(dataRepresentation: Data) throws {
+        let copy = Data(dataRepresentation)  //in case a slice is passed in
+        guard copy.count == MemoryLayout<UInt64>.size else {
+            throw TieredCredentialError.incorrectDataLength
+        }
+
+        let bigEndian = copy.withUnsafeBytes { rawBuffer in
+            rawBuffer.load(as: UInt64.self)
+        }
+
+        self = .init(bigEndian: bigEndian)
+    }
+}
+
 enum TieredCredentialError: Error {
     case incorrectDataLength
 }

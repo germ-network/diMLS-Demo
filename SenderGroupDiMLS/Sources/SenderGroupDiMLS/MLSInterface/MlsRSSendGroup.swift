@@ -65,15 +65,12 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
     }
 
     //could also do this with a protocol on archive
-    public static func createBundleFrom(
-        receivedGroup: Archive,
-        diMlsWelcome: DiMLS.Welcome
-    ) throws -> (
+    public static func createBundleFrom(receivedGroup: Archive) throws -> (
         myCredential: Data,
         sender: Data,
         recipients: Set<Data>  //credential
     ) {
-        return (
+        (
             receivedGroup.client.clientId,
             receivedGroup.sender,
             receivedGroup.recipients

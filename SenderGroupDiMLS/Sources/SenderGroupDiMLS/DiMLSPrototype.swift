@@ -56,14 +56,14 @@ extension DiMLSPrototype: DiMLS.Client {
         }
     }
 
-    public func createGroup() throws -> Group {
-        try .create(myCredential: credential)
+    public func createGroup(diGroupId: Data?) throws -> Group {
+        try .create(diGroupId: diGroupId, myCredential: credential)
     }
 
     public func create(
         receivedGroup: M.ReceiveGroup.Archive,
         keyPackages: [DiMLS.ReferenceID: Data],
-        diMlsWelcome: DiMLS.Welcome
+        diMlsWelcome: DiPrototypeWelcome
     ) throws -> Group {
         try .create(
             receivedGroup: receivedGroup,

@@ -20,14 +20,24 @@ extension DiMLSPrototype.Group {
         //in order oldest to newest
         var inFlightCommits: [MyCommit]
 
-        static func new(welcomeMessage: Data, myEpoch: EpochID) -> Self {
+        static func new(
+            welcomeMessage: Data,
+            myEpoch: EpochID,
+            diGroupContext: DiGroupContext.Snapshot
+        ) -> Self {
             .init(
                 group: nil,
                 epochs: [],
                 inFlightCommits: [
                     .init(
                         epoch: myEpoch,
-                        commitMessage: welcomeMessage
+                        commitMessage: .welcome(
+                            .init(
+                                context: diGroupContext,
+                                mlsWelcome: welcomeMessage,
+                                signature: .init()
+                            )
+                        )
                     )
                 ]
             )
@@ -40,11 +50,26 @@ extension DiMLSPrototype.Group {
             self.inFlightCommits = []
         }
 
-        func queue(welcome: Data, myEpoch: EpochID) throws {
+        func queue(
+            welcome: Data,
+            myEpoch: EpochID,
+            diGroupContext: DiGroupContext.Snapshot
+        ) throws {
             guard inFlightCommits.isEmpty else {
                 throw SenderGroupError.incorrectReceiveState
             }
-            inFlightCommits = [.init(epoch: myEpoch, commitMessage: welcome)]
+            inFlightCommits = [
+                .init(
+                    epoch: myEpoch,
+                    commitMessage: .welcome(
+                        .init(
+                            context: diGroupContext,
+                            mlsWelcome: welcome,
+                            signature: .init()
+                        )
+                    )
+                )
+            ]
         }
 
         private init(
@@ -142,7 +167,7 @@ extension DiMLSPrototype.Group {
     struct MyCommit: Codable, Sendable {
         let epoch: UInt64
         //could be an MLS welcome
-        let commitMessage: Data
+        let commitMessage: ControlMessage
     }
 
     struct CommitInput {

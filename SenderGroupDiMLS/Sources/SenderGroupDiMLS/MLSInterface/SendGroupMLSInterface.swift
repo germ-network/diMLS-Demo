@@ -78,10 +78,7 @@ public protocol ReceiveGroupInterface {
     init(archive: Archive) throws
     var archive: Archive { get throws }
 
-    static func createBundleFrom(
-        receivedGroup: Archive,
-        diMlsWelcome: DiMLS.Welcome
-    ) throws -> (
+    static func createBundleFrom(receivedGroup: Archive) throws -> (
         myCredential: Data,
         sender: Data,
         recipients: Set<DiMLS.ReferenceID>

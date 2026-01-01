@@ -40,9 +40,9 @@ public enum DiMLS {
         case application(plaintext: Data)
     }
 
-    public struct EncryptOutput<C: DiMLSCredential>: Sendable {
+    public struct EncryptOutput<C: DiMLSCredential, M: DiControlMessage>: Sendable {
         public let privateMessage: Data
-        public let recipients: [C: [Data]]
+        public let recipients: [C: [M]]
     }
 
     //in theory, C should be contained in and extractable from the keyPackage,

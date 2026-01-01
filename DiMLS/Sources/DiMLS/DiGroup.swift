@@ -14,6 +14,8 @@ extension DiMLS {
         associatedtype Archive: Sendable
         associatedtype ReceiveGroupArchive
 
+        associatedtype ControlMessage: DiControlMessage
+
         init(archive: Archive) throws
         var archive: Archive { get throws }
 
@@ -26,13 +28,16 @@ extension DiMLS {
 
         ///DiGgroup Operations
         ///create an empty group with myself
-        static func create(myCredential: Credential) throws -> Self
+        static func create(
+            diGroupId: Data?,
+            myCredential: Credential
+        ) throws -> Self
 
         //bootstrap a bundle from a received group
         static func create(
             receivedGroup: ReceiveGroupArchive,
             keyPackages: [ReferenceID: Data],
-            diMlsWelcome: Welcome
+            diMlsWelcome: ControlMessage.Welcome
         ) throws -> Self
 
         //Local mutations only have meaning when I broadcast them into the world
@@ -65,7 +70,7 @@ extension DiMLS {
         func necessaryCommits(
             recipient: DiMLS.ReferenceID,
             messageEpoch: UInt64
-        ) throws -> [Data]
+        ) throws -> [ControlMessage]
 
         //process incoming, which may be an application message, commit
         //or a welcome to another user's send group
@@ -77,13 +82,13 @@ extension DiMLS.DiGroup {
     public func encryptWithCommits(
         plaintext: Data,
         authenticating: Data
-    ) throws -> DiMLS.EncryptOutput<Credential> {
+    ) throws -> DiMLS.EncryptOutput<Credential, ControlMessage> {
         let privateMessage = try encrypt(
             plaintext: plaintext,
             authenticating: authenticating
         )
 
-        var recipientMap = [Credential: [Data]]()
+        var recipientMap = [Credential: [ControlMessage]]()
         for recipient in privateMessage.addressees {
             assert(recipientMap[recipient] == nil)
             recipientMap[recipient] = try necessaryCommits(

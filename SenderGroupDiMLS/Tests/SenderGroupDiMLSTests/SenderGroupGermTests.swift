@@ -19,7 +19,7 @@ struct SendGroupGermTest {
             mockCredentialFactory: TieredCredential.mock
         )
 
-        let alexGroup = try await env.alex.createGroup()
+        let alexGroup = try await env.alex.createGroup(diGroupId: nil)
 
         let (_, bobKeyPackage) = try await env.bob.currentKeyPackage
         let (_, chrisKeyPackage) = try await env.chris.currentKeyPackage
@@ -41,11 +41,13 @@ struct SendGroupGermTest {
         //ask the object for the in-flight prerequisites
         #expect(encryptedAppWelcome.recipients.count == 2)
         let bobWelcome = try #require(
-            encryptedAppWelcome.recipients[bobKeyPackage.credential]?.first
+            encryptedAppWelcome.recipients[bobKeyPackage.credential]?
+                .first?
+                .asWelcome
         )
 
         let (usedKeyPackage, groupArchive) = try await env.bob.process(
-            mlsWelcome: bobWelcome,
+            mlsWelcome: bobWelcome.mlsWelcome,
             keyPackageId: nil
         )
     }

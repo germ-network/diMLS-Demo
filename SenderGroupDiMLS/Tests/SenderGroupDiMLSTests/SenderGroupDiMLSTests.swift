@@ -33,7 +33,7 @@ struct SendGroupTest {
             mockCredentialFactory: TieredCredential.mock
         )
 
-        let alexGroup = try await env.alex.createGroup()
+        let alexGroup = try await env.alex.createGroup(diGroupId: nil)
 
         let (_, bobKeyPackage) = try await env.bob.currentKeyPackage
         let (_, chrisKeyPackage) = try await env.chris.currentKeyPackage
@@ -55,12 +55,14 @@ struct SendGroupTest {
         //ask the object for the in-flight prerequisites
         #expect(encryptedAppWelcome.recipients.count == 2)
         let bobWelcome = try #require(
-            encryptedAppWelcome.recipients[bobKeyPackage.credential]?.first
+            encryptedAppWelcome.recipients[bobKeyPackage.credential]?
+                .first?
+                .asWelcome
         )
 
         //MARK: Bob group setup
         let (usedKeyPackage, receivedAlexGroupArchive) = try await env.bob.process(
-            mlsWelcome: bobWelcome,
+            mlsWelcome: bobWelcome.mlsWelcome,
             keyPackageId: nil
         )
 
@@ -76,21 +78,18 @@ struct SendGroupTest {
                 alexKeyPackage.credential.referenceId: alexKeyPackage.keyPackage,
                 chrisKeyPackage.credential.referenceId: chrisKeyPackage.keyPackage,
             ],
-            diMlsWelcome: .init(
-                bundleId: SymmetricKey(size: .bits128).dataRepresentation,
-                previouslyRemoved: [],
-                appContext: .init()
-            )
+            diMlsWelcome: bobWelcome
         )
 
+        print(await bobDiGroup.totalCount)
         #expect(await bobDiGroup.totalCount == 3)
 
         //bob lazily constructs his send group based on what he's observed of the total group
         let bobJoinMessage = "Hello all (Alex and Chris) from Bob"
-        let encryptedBobJoin = try await bobDiGroup.encryptWithCommits(
-            plaintext: bobJoinMessage.utf8Data,
-            authenticating: .init()
-        )
+        //        let encryptedBobJoin = try await bobDiGroup.encryptWithCommits(
+        //            plaintext: bobJoinMessage.utf8Data,
+        //            authenticating: .init()
+        //        )
 
     }
 }

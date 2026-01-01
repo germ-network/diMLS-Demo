@@ -5,6 +5,7 @@
 //  Created by Mark @ Germ on 12/29/25.
 //
 
+import Crypto
 import DiMLS
 import Foundation
 import os
@@ -17,16 +18,13 @@ extension DiMLSPrototype {
 
         //MARK: Membership
         var myCredential: C
-        public var totalGroup: TotalGroup
+        public var totalGroup: DiGroupContext
 
         //MARK: remote state
         var remoteStates: [ReferenceID: RemoteState]
 
         //Consider: do we retain remote state for members not in (removed) from
         //total group?
-
-        //retain by reference ids
-        private var previouslyRemoved: [ReferenceID]
 
         private var pendingState: PendingState
 
@@ -35,16 +33,14 @@ extension DiMLSPrototype {
 
         init(
             myCredential: C,
-            totalGroup: TotalGroup,
+            totalGroup: DiGroupContext,
             remoteStates: [ReferenceID: RemoteState],
-            previouslyRemoved: [ReferenceID],
             pendingState: PendingState,
             sendingState: SendingState.Archive
         ) throws {
             self.myCredential = myCredential
             self.totalGroup = totalGroup
             self.remoteStates = remoteStates
-            self.previouslyRemoved = previouslyRemoved
             self.pendingState = pendingState
             self.sendingState = try .init(archive: sendingState)
         }
@@ -54,7 +50,6 @@ extension DiMLSPrototype {
                 myCredential: try .init(encoded: archive.myCredential),
                 totalGroup: .init(archive: archive.totalGroup),
                 remoteStates: archive.remoteStates.mapValues { try .init(archive: $0) },
-                previouslyRemoved: archive.previouslyRemoved,
                 pendingState: .init(archive: archive.pendingState),
                 sendingState: archive.sendingGroup
             )
@@ -83,16 +78,20 @@ extension DiMLSPrototype {
 
             let welcome = try _welcome.tryUnwrap
 
+            let members = [myCredential.referenceId] + keyPackages.keys
+
             for memberId in keyPackages.keys {
                 if let remoteState = remoteStates[memberId] {
                     try remoteState.queue(
                         welcome: welcome,
-                        myEpoch: currentEpoch
+                        myEpoch: currentEpoch,
+                        diGroupContext: totalGroup.archive
                     )
                 } else {
                     remoteStates[memberId] = .new(
                         welcomeMessage: welcome,
-                        myEpoch: currentEpoch
+                        myEpoch: currentEpoch,
+                        diGroupContext: totalGroup.archive
                     )
                 }
             }
@@ -136,15 +135,21 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
         throw SenderGroupError.notImplemented
     }
 
-    public static func create(myCredential: C) throws -> Self {
+    public static func create(
+        diGroupId: Data?,
+        myCredential: C
+    ) throws -> Self {
         try .init(
             myCredential: myCredential,
             totalGroup: .init(
-                knownGroup: .init([myCredential.referenceId]),
+                diGroupId: diGroupId
+                    ?? SymmetricKey(
+                        size: .bits256
+                    ).dataRepresentation,
+                members: .init([myCredential.referenceId]),
                 removed: [:]
             ),
             remoteStates: [:],
-            previouslyRemoved: [],
             pendingState: .create(),
             sendingState: .group(
                 try M.SenderGroup
@@ -156,27 +161,20 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     public static func create(
         receivedGroup: M.ReceiveGroup.Archive,
         keyPackages: [ReferenceID: Data],
-        diMlsWelcome: DiMLS.Welcome
+        diMlsWelcome: DiPrototypeWelcome
     ) throws -> Self {
-        let (myCredential, sender, recipients) = try M.ReceiveGroup.createBundleFrom(
-            receivedGroup: receivedGroup,
-            diMlsWelcome: diMlsWelcome
-        )
+        let (myCredential, sender, recipients) = try M.ReceiveGroup
+            .createBundleFrom(receivedGroup: receivedGroup)
 
         //TODO: GER-1264 we need to pass in the premanently removed members
         let totalGroup = try (Array(recipients) + [myCredential])
             .map { try C(encoded: $0).referenceId }
 
         let senderCredential = try C(encoded: sender)
-
         return try .init(
             myCredential: try .init(encoded: myCredential),
-            totalGroup: .init(
-                knownGroup: .init(totalGroup),
-                removed: [:]
-            ),
+            totalGroup: .init(archive: diMlsWelcome.context),
             remoteStates: [senderCredential.referenceId: try .init(receiveGroup: receivedGroup)],
-            previouslyRemoved: diMlsWelcome.previouslyRemoved,
             pendingState: .create(),
             sendingState: .queued(keyPackages)  //lazily create
         )
@@ -214,7 +212,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     public func necessaryCommits(
         recipient: ReferenceID,
         messageEpoch: UInt64
-    ) throws -> [Data] {
+    ) throws -> [ControlMessages] {
         guard let remoteState = remoteStates[recipient] else {
             throw SenderGroupError.missingRecipientState
         }
@@ -231,9 +229,8 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 extension DiMLSPrototype.Group: Archivable {
     public struct Archive: Sendable, Codable {
         let myCredential: Data
-        let totalGroup: TotalGroup.Archive
+        let totalGroup: DiGroupContext.Archive
         let remoteStates: [ReferenceID: RemoteState.Archive]
-        let previouslyRemoved: [ReferenceID]
         let pendingState: PendingState.Archive
         let sendingGroup: SendingState.Archive
     }
@@ -244,7 +241,6 @@ extension DiMLSPrototype.Group: Archivable {
                 myCredential: myCredential.encoded,
                 totalGroup: totalGroup.archive,
                 remoteStates: remoteStates.mapValues(\.archive),
-                previouslyRemoved: previouslyRemoved,
                 pendingState: try pendingState.archive,
                 sendingGroup: try sendingState.archive
             )
@@ -324,7 +320,7 @@ extension DiMLSPrototype.Group {
             remote.inFlightCommits.append(
                 .init(
                     epoch: newEpoch,
-                    commitMessage: commitMessage
+                    commitMessage: .commit(.init(mlsCommit: commitMessage))
                 )
             )
         }
@@ -337,7 +333,11 @@ extension DiMLSPrototype.Group {
                     throw SenderGroupError.duplicateMember
                 }
                 remoteStates[newRemote] =
-                    .new(welcomeMessage: welcome, myEpoch: newEpoch)
+                    .new(
+                        welcomeMessage: welcome,
+                        myEpoch: newEpoch,
+                        diGroupContext: totalGroup.archive
+                    )
             }
         }
 

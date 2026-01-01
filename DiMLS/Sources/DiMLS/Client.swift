@@ -28,12 +28,12 @@ extension DiMLS {
             )
         { get throws }
 
-        func createGroup() throws -> Group
+        func createGroup(diGroupId: Data?) throws -> Group
 
         func create(
             receivedGroup: Group.ReceiveGroupArchive,
             keyPackages: [ReferenceID: Data],
-            diMlsWelcome: Welcome
+            diMlsWelcome: Group.ControlMessage.Welcome
         ) throws -> Group
 
         func process(mlsWelcome: Data, keyPackageId: KeyPackageId?) throws -> (
