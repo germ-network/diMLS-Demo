@@ -61,7 +61,7 @@ struct SendGroupTest {
         )
 
         //MARK: Bob group setup
-        let (usedKeyPackage, receivedAlexGroupArchive) = try await env.bob.process(
+        let (usedKeyPackage, welcomeOutput) = try await env.bob.process(
             mlsWelcome: bobWelcome.mlsWelcome,
             keyPackageId: nil
         )
@@ -73,7 +73,7 @@ struct SendGroupTest {
         //here the app uses the groupArchive groupId to determine this is its
         //first view of the total group, and constructs a bundle
         let bobDiGroup = try await env.bob.create(
-            receivedGroup: receivedAlexGroupArchive,
+            receivedGroup: welcomeOutput,
             keyPackages: [
                 alexKeyPackage.credential.referenceId: alexKeyPackage.keyPackage,
                 chrisKeyPackage.credential.referenceId: chrisKeyPackage.keyPackage,

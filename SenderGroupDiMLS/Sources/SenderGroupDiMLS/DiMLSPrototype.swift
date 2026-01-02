@@ -61,7 +61,7 @@ extension DiMLSPrototype: DiMLS.Client {
     }
 
     public func create(
-        receivedGroup: M.ReceiveGroup.Archive,
+        receivedGroup: WelcomeOutput<M>,
         keyPackages: [DiMLS.ReferenceID: Data],
         diMlsWelcome: DiPrototypeWelcome
     ) throws -> Group {
@@ -74,7 +74,7 @@ extension DiMLSPrototype: DiMLS.Client {
 
     public func process(mlsWelcome: Data, keyPackageId: DiMLS.KeyPackageId?) throws -> (
         DiMLS.KeyPackageId,
-        M.ReceiveGroup.Archive
+        WelcomeOutput<M>
     ) {
         try mainInvitation
             .process(mlsWelcome: mlsWelcome, keyPackageId: keyPackageId)

@@ -93,8 +93,18 @@ extension SenderInvitation: DiMLS.DiInvitation {
         keyPackageId: DiMLS.KeyPackageId?
     ) throws -> (
         DiMLS.KeyPackageId,
-        M.ReceiveGroup.Archive
+        WelcomeOutput<M>
     ) {
-        try mlsInvitation.process(welcome: mlsWelcome, keyPackageId: nil)
+        let (keyPackageId, groupArchive, sender, recipients) = try mlsInvitation.process(
+            welcome: mlsWelcome, keyPackageId: nil)
+
+        return (
+            keyPackageId,
+            .init(
+                groupArchive: groupArchive,
+                sender: sender,
+                recipients: recipients
+            )
+        )
     }
 }

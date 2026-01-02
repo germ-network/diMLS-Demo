@@ -42,7 +42,12 @@ public protocol SendGroupInvitation: Archivable {
     func process(
         welcome: Data,
         keyPackageId: DiMLS.KeyPackageId?
-    ) throws -> (DiMLS.KeyPackageId, ReceiveGroup.Archive)
+    ) throws -> (
+        DiMLS.KeyPackageId,
+        ReceiveGroup.Archive,
+        sender: DiMLS.ReferenceID,
+        recipients: Set<DiMLS.ReferenceID>
+    )
 }
 
 //Simplified set of operations

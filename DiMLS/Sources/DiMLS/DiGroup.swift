@@ -12,7 +12,7 @@ extension DiMLS {
     public protocol DiGroup: Actor {
         associatedtype Credential: DiMLSCredential
         associatedtype Archive: Sendable
-        associatedtype ReceiveGroupArchive
+        associatedtype WelcomeOutput
 
         associatedtype ControlMessage: DiControlMessage
 
@@ -35,7 +35,7 @@ extension DiMLS {
 
         //bootstrap a bundle from a received group
         static func create(
-            receivedGroup: ReceiveGroupArchive,
+            receivedGroup: WelcomeOutput,
             keyPackages: [ReferenceID: Data],
             diMlsWelcome: ControlMessage.Welcome
         ) throws -> Self

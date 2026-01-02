@@ -14,7 +14,7 @@ extension DiMLS {
         associatedtype Group: DiGroup
         where
             Group.Credential == Credential,
-            Invitation.ReceiveGroupArchive == Group.ReceiveGroupArchive
+            Invitation.WelcomeOutput == Group.WelcomeOutput
 
         static func create(credential: Credential) throws -> Self
 
@@ -31,14 +31,14 @@ extension DiMLS {
         func createGroup(diGroupId: Data?) throws -> Group
 
         func create(
-            receivedGroup: Group.ReceiveGroupArchive,
+            receivedGroup: Group.WelcomeOutput,
             keyPackages: [ReferenceID: Data],
             diMlsWelcome: Group.ControlMessage.Welcome
         ) throws -> Group
 
         func process(mlsWelcome: Data, keyPackageId: KeyPackageId?) throws -> (
             KeyPackageId,
-            Group.ReceiveGroupArchive
+            Group.WelcomeOutput
         )
     }
 }
@@ -48,7 +48,7 @@ extension DiMLS {
     public typealias KeyPackageId = Data
     public protocol DiInvitation: Archivable {
         associatedtype Credential: DiMLSCredential
-        associatedtype ReceiveGroupArchive
+        associatedtype WelcomeOutput
 
         var currentKeyPackage: (keyPackageId: Data, keyPackageMessage: Data) { get throws }
 
@@ -64,7 +64,7 @@ extension DiMLS {
         ///on the resulting group's groupId
         func process(mlsWelcome: Data, keyPackageId: KeyPackageId?) throws -> (
             KeyPackageId,
-            ReceiveGroupArchive
+            WelcomeOutput
         )
     }
 }

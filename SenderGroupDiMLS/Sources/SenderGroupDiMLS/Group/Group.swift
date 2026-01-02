@@ -159,12 +159,12 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     }
 
     public static func create(
-        receivedGroup: M.ReceiveGroup.Archive,
+        receivedGroup: WelcomeOutput<M>,
         keyPackages: [ReferenceID: Data],
         diMlsWelcome: DiPrototypeWelcome
     ) throws -> Self {
         let (myCredential, sender, recipients) = try M.ReceiveGroup
-            .createBundleFrom(receivedGroup: receivedGroup)
+            .createBundleFrom(receivedGroup: receivedGroup.groupArchive)
 
         //TODO: GER-1264 we need to pass in the premanently removed members
         let totalGroup = try (Array(recipients) + [myCredential])
@@ -173,8 +173,14 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
         let senderCredential = try C(encoded: sender)
         return try .init(
             myCredential: try .init(encoded: myCredential),
-            totalGroup: .init(archive: diMlsWelcome.context),
-            remoteStates: [senderCredential.referenceId: try .init(receiveGroup: receivedGroup)],
+            totalGroup: .init(
+                prototypeWelcome: diMlsWelcome,
+                members: .init(receivedGroup.recipients + [receivedGroup.sender])
+            ),
+            // .init(archive: diMlsWelcome.context),
+            remoteStates: [
+                senderCredential.referenceId: try .init(receiveGroup: receivedGroup.groupArchive)
+            ],
             pendingState: .create(),
             sendingState: .queued(keyPackages)  //lazily create
         )

@@ -33,9 +33,8 @@ extension DiMLSPrototype.Group {
                         epoch: myEpoch,
                         commitMessage: .welcome(
                             .init(
-                                context: diGroupContext,
-                                mlsWelcome: welcomeMessage,
-                                signature: .init()
+                                diGroupContext: diGroupContext,
+                                mlsWelcome: welcomeMessage
                             )
                         )
                     )
@@ -63,9 +62,8 @@ extension DiMLSPrototype.Group {
                     epoch: myEpoch,
                     commitMessage: .welcome(
                         .init(
-                            context: diGroupContext,
-                            mlsWelcome: welcome,
-                            signature: .init()
+                            diGroupContext: diGroupContext,
+                            mlsWelcome: welcome
                         )
                     )
                 )

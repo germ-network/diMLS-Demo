@@ -106,26 +106,38 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
         keyPackageId: DiMLS.KeyPackageId?
     ) throws -> (
         DiMLS.KeyPackageId,
-        MlsRsReceiveGroup.Archive
+        MlsRsReceiveGroup.Archive,
+        sender: DiMLS.ReferenceID,
+        recipients: Set<DiMLS.ReferenceID>
+
     ) {
         if let keyPackageId {
+            let (groupArchive, sender, recipients) = try joinGroup(
+                welcome: welcome,
+                keyPackageId: keyPackageId,
+                privateKeyPackage: try privateKeyPackages[keyPackageId].tryUnwrap
+            )
+
             return (
                 keyPackageId,
-                try joinGroup(
-                    welcome: welcome,
-                    keyPackageId: keyPackageId,
-                    privateKeyPackage: try privateKeyPackages[keyPackageId].tryUnwrap
-                )
+                groupArchive,
+                sender,
+                recipients
             )
         } else {
             for (key, value) in privateKeyPackages {
                 do {
-                    let result = try joinGroup(
+                    let (groupArchive, sender, recipients) = try joinGroup(
                         welcome: welcome,
                         keyPackageId: key,
                         privateKeyPackage: value
                     )
-                    return (key, result)
+                    return (
+                        key,
+                        groupArchive,
+                        sender,
+                        recipients
+                    )
                 } catch {
                     Self.logger.notice(
                         "Skipped joining group because \(error.localizedDescription)")
@@ -139,7 +151,11 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
         welcome: Data,
         keyPackageId: DiMLS.KeyPackageId,
         privateKeyPackage: PrivateKeyPackage
-    ) throws -> MlsRsReceiveGroup.Archive {
+    ) throws -> (
+        MlsRsReceiveGroup.Archive,
+        DiMLS.ReferenceID,
+        Set<DiMLS.ReferenceID>
+    ) {
         let client = try MLSClientWrapper(
             archive: clientArchive,
             keyPackages: [keyPackageId: privateKeyPackage.keyPackageData],
@@ -155,12 +171,15 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
         let members = try group.members().map {
             try $0.getSigningIdentity().basicCredential().tryUnwrap
         }
-        let recipients = Set(members.filter { $0 != client.clientId })
+
+        let sender = try group.sender
+
+        let recipients = Set(members.filter { $0 != sender })
         guard recipients.count + 1 == members.count else {
             throw SenderGroupError.unsupported
         }
 
-        return .init(
+        let archive = MlsRsReceiveGroup.Archive(
             client: clientArchive,
             mlsGroup: .init(
                 keyPackages: [keyPackageId: privateKeyPackage.keyPackageData],
@@ -169,8 +188,10 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
             ),
 
             recipients: recipients,
-            sender: try group.sender,
+            sender: sender,
         )
+
+        return (archive, archive.sender, archive.recipients)
     }
 
     struct PrivateKeyPackage: Codable {
