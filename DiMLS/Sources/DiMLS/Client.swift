@@ -12,9 +12,10 @@ extension DiMLS {
         associatedtype Credential: DiMLSCredential
         associatedtype Invitation: DiInvitation where Invitation.Credential == Credential
         associatedtype Group: DiGroup
+        associatedtype WelcomeOutput
         where
             Group.Credential == Credential,
-            Invitation.WelcomeOutput == Group.WelcomeOutput
+            Invitation.WelcomeOutput == WelcomeOutput
 
         static func create(credential: Credential) throws -> Self
 
@@ -31,14 +32,14 @@ extension DiMLS {
         func createGroup(diGroupId: Data?) throws -> Group
 
         func create(
-            receivedGroup: Group.WelcomeOutput,
+            receivedGroup: WelcomeOutput,
             keyPackages: [ReferenceID: Data],
             diMlsWelcome: Group.ControlMessage.Welcome
         ) throws -> Group
 
         func process(mlsWelcome: Data, keyPackageId: KeyPackageId?) throws -> (
             KeyPackageId,
-            Group.WelcomeOutput
+            WelcomeOutput
         )
     }
 }

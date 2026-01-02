@@ -11,7 +11,7 @@ import Foundation
 import SenderGroupDiMLS
 import Testing
 
-struct TestEnvironment<C: DiMLS.Client> {
+struct TestTriple<C: DiMLS.Client> {
     let alex: C
     let bob: C
     let chris: C
@@ -28,12 +28,12 @@ struct TestEnvironment<C: DiMLS.Client> {
 
 struct SendGroupTest {
     @Test func testDiMLSLifecycle() async throws {
-        let env = try TestEnvironment(
+        let env = try TestTriple(
             type: DiMLSPrototype<TieredCredential, MlsRsSendGroup>.self,
             mockCredentialFactory: TieredCredential.mock
         )
 
-        let alexGroup = try await env.alex.createGroup(diGroupId: nil)
+        let alexGroup = try await env.alex.createGroup()
 
         let (_, bobKeyPackage) = try await env.bob.currentKeyPackage
         let (_, chrisKeyPackage) = try await env.chris.currentKeyPackage

@@ -56,7 +56,7 @@ extension DiMLSPrototype: DiMLS.Client {
         }
     }
 
-    public func createGroup(diGroupId: Data?) throws -> Group {
+    public func createGroup(diGroupId: Data? = nil) throws -> Group {
         try .create(diGroupId: diGroupId, myCredential: credential)
     }
 

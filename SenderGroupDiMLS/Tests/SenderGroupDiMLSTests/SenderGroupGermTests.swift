@@ -14,12 +14,12 @@ import Testing
 //AppWelcome is transmitted over the wire
 struct SendGroupGermTest {
     @Test func testGermDiMLSLifecycle() async throws {
-        let env = try TestEnvironment(
+        let env = try TestTriple(
             type: DiMLSPrototype<TieredCredential, MlsRsSendGroup>.self,
             mockCredentialFactory: TieredCredential.mock
         )
 
-        let alexGroup = try await env.alex.createGroup(diGroupId: nil)
+        let alexGroup = try await env.alex.createGroup()
 
         let (_, bobKeyPackage) = try await env.bob.currentKeyPackage
         let (_, chrisKeyPackage) = try await env.chris.currentKeyPackage

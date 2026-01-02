@@ -12,7 +12,6 @@ extension DiMLS {
     public protocol DiGroup: Actor {
         associatedtype Credential: DiMLSCredential
         associatedtype Archive: Sendable
-        associatedtype WelcomeOutput
 
         associatedtype ControlMessage: DiControlMessage
 
@@ -27,18 +26,6 @@ extension DiMLS {
         var totalCount: Int { get }
 
         ///DiGgroup Operations
-        ///create an empty group with myself
-        static func create(
-            diGroupId: Data?,
-            myCredential: Credential
-        ) throws -> Self
-
-        //bootstrap a bundle from a received group
-        static func create(
-            receivedGroup: WelcomeOutput,
-            keyPackages: [ReferenceID: Data],
-            diMlsWelcome: ControlMessage.Welcome
-        ) throws -> Self
 
         //Local mutations only have meaning when I broadcast them into the world
         func stageAdd(member: DiMLS.CredentialedKeyPackage<Credential>) throws

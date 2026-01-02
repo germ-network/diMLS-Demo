@@ -135,7 +135,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
         throw SenderGroupError.notImplemented
     }
 
-    public static func create(
+    static func create(
         diGroupId: Data?,
         myCredential: C
     ) throws -> Self {
