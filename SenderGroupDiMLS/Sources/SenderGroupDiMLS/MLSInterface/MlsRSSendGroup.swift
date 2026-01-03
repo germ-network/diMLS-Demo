@@ -13,6 +13,52 @@ public enum MlsRsSendGroup: SendGroupMLSInterface {
     public typealias Invitation = MlsRsSendGroupInvitation
     public typealias ReceiveGroup = MlsRsReceiveGroup
     public typealias SenderGroup = SendGroupMLSSender
+    static let hpkeSuiteName = HPKE.Ciphersuite.Curve25519_SHA256_ChachaPoly
+    typealias HPKEPrivateKey = Curve25519.KeyAgreement.PrivateKey
+
+    public static func initKeyDataFrom(keyPackage: Data) throws -> Data {
+        try MessageFfi(bytes: keyPackage)
+            .intoKeyPackage()
+            .getHpkeInitKey()
+    }
+
+    public static func initEncrypt(
+        plainText: Data,
+        info: Data,
+        keyData: Data,
+        authenticating: Data
+    ) throws -> (encapsulated: Data, ciphertext: Data) {
+        var sender = try HPKE.Sender(
+            recipientKey: HPKEPrivateKey.PublicKey(
+                rawRepresentation: keyData
+            ),
+            ciphersuite: hpkeSuiteName,
+            info: info
+        )
+
+        let encrypted = try sender.seal(
+            plainText,
+            authenticating: authenticating
+        )
+        return (sender.encapsulatedKey, encrypted)
+
+    }
+
+    public static func initDecrypt(
+        cipherText: Data,
+        encapsulatedKey: Data,
+        privateKeyData: Data,
+        context: Data
+    ) throws -> Data {
+        var hpkeRecipient = try HPKE.Recipient(
+            privateKey: HPKEPrivateKey(rawRepresentation: privateKeyData),
+            ciphersuite: hpkeSuiteName,
+            info: context,
+            encapsulatedKey: encapsulatedKey
+        )
+
+        return try hpkeRecipient.open(cipherText)
+    }
 }
 
 public final class MlsRsReceiveGroup: ReceiveGroupInterface {

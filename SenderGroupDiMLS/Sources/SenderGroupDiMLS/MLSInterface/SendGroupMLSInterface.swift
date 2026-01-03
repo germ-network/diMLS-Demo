@@ -15,6 +15,24 @@ public protocol SendGroupMLSInterface {
     associatedtype Invitation: SendGroupInvitation where Invitation.ReceiveGroup == ReceiveGroup
     associatedtype SenderGroup: SenderGroupInterface
     associatedtype ReceiveGroup: ReceiveGroupInterface
+
+    //a bit messy to deal in raw types, but much more overhead
+    //to genericize the types
+    static func initKeyDataFrom(keyPackage: Data) throws -> Data
+
+    static func initEncrypt(
+        plainText: Data,
+        info: Data,
+        keyData: Data,
+        authenticating: Data
+    ) throws -> (encapsulated: Data, ciphertext: Data)
+
+    static func initDecrypt(
+        cipherText: Data,
+        encapsulatedKey: Data,
+        privateKeyData: Data,
+        context: Data
+    ) throws -> Data
 }
 
 public protocol SendGroupInvitation: Archivable {

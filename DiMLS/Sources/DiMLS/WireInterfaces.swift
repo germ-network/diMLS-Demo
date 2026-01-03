@@ -9,19 +9,21 @@ import Foundation
 
 ///Interfaces for DiGroup wireformats
 
-//using codable for prototyping but
-public protocol DiControlMessage: Sendable, Codable {
+public protocol DiControlMessage: Sendable, Archivable {
     associatedtype Welcome: DiWelcome
     associatedtype Commit: DiCommit
 
     var asCommit: Commit? { get }
     var asWelcome: Welcome? { get }
+    var epoch: UInt64 { get }
 }
 
-public protocol DiWelcome {
-
+public protocol DiWelcome: Sendable, Archivable {
+    //should hold onto init key of the recipent for header encryption
+    var recipientInitKeyData: Data { get }
+    var epoch: UInt64 { get }
 }
 
-public protocol DiCommit {
-
+public protocol DiCommit: Sendable, Archivable {
+    var epoch: UInt64 { get }
 }

@@ -20,6 +20,7 @@ public enum SenderGroupError: Error {
     case missingRecipientState
     case duplicateMember
     case decryptFallthrough
+    case generic(String)
 }
 
 extension SenderGroupError: LocalizedError {
@@ -36,6 +37,7 @@ extension SenderGroupError: LocalizedError {
         case .missingRecipientState: "Missing Recipient State"
         case .duplicateMember: "Duplicate Member"
         case .decryptFallthrough: "Decrypt fallthrough"
+        case .generic(let string): "Generic: \(string)"
         }
     }
 }

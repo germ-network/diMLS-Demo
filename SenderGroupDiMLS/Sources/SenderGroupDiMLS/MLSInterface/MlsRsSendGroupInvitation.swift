@@ -85,16 +85,14 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
         Data
     ) {
         for (key, value) in privateKeyPackages {
-            let initKey = try value.curve25519InitKey
-
-            var hpkeRecipient = try HPKE.Recipient(
-                privateKey: initKey,
-                ciphersuite: .Curve25519_SHA256_ChachaPoly,
-                info: context,
-                encapsulatedKey: encapsulatedKey
+            let plaintext = try? MlsRsSendGroup.initDecrypt(
+                cipherText: cipherText,
+                encapsulatedKey: encapsulatedKey,
+                privateKeyData: value.keyPackageData.initKeyData,
+                context: context
             )
 
-            if let plaintext = try? hpkeRecipient.open(cipherText) {
+            if let plaintext {
                 return (key, plaintext)
             }
         }
@@ -207,11 +205,11 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
         //welcome replay prevention
         var consumedGroupIds: Set<Data>
 
-        var curve25519InitKey: Curve25519.KeyAgreement.PrivateKey {
-            get throws {
-                try .init(rawRepresentation: keyPackageData.initKeyData)
-            }
-        }
+        //        var curve25519InitKey: Curve25519.KeyAgreement.PrivateKey {
+        //            get throws {
+        //                try .init(rawRepresentation: keyPackageData.initKeyData)
+        //            }
+        //        }
     }
 }
 

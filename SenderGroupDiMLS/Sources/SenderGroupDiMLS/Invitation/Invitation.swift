@@ -76,18 +76,6 @@ extension SenderInvitation: DiMLS.DiInvitation {
         }
     }
 
-    public func initDecrypt(
-        cipherText: Data,
-        encapsulatedKey: Data,
-        context: Data
-    ) throws -> (DiMLS.KeyPackageId, Data) {
-        try mlsInvitation.initDecrypt(
-            cipherText: cipherText,
-            encapsulatedKey: encapsulatedKey,
-            context: context
-        )
-    }
-
     public func process(
         mlsWelcome: Data,
         keyPackageId: DiMLS.KeyPackageId?
@@ -95,8 +83,9 @@ extension SenderInvitation: DiMLS.DiInvitation {
         DiMLS.KeyPackageId,
         WelcomeOutput<M>
     ) {
-        let (keyPackageId, groupArchive, sender, recipients) = try mlsInvitation.process(
-            welcome: mlsWelcome, keyPackageId: nil)
+        let (keyPackageId, groupArchive, sender, recipients) =
+            try mlsInvitation
+            .process(welcome: mlsWelcome, keyPackageId: nil)
 
         return (
             keyPackageId,

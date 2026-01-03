@@ -36,3 +36,9 @@ extension ConvenienceError: LocalizedError {
         }
     }
 }
+
+extension String {
+    var utf8Data: Data {
+        Data(utf8)
+    }
+}

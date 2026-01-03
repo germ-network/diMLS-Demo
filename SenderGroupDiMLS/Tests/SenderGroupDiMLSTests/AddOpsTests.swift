@@ -10,35 +10,30 @@ import SenderGroupDiMLS
 import Testing
 
 struct AddOpsTests {
+    let alex: TestClient<DiMLSPrototype<TieredCredential, MlsRsSendGroup>>
+    let bundle: TestBundle<DiMLSPrototype<TieredCredential, MlsRsSendGroup>>
+
+    init() async throws {
+        (bundle, alex) =
+            try await TestBundle
+            .create(mockCredentialFactory: TieredCredential.mock)
+    }
+
+    //getting follow welcome before the initial welcome
+    @Test func testFollowWelcome() async throws {
+        let bob = try await bundle.addMember()
+
+    }
 
     //Alice forms group with Bob and Chris.
     //Alex and Bob both add Dawn via a different credential,
     //Chris shadows Alex's add
     //should all work out in the end
     @Test func testSimultaneousWelcome() async throws {
-        let env = try TestFour(
-            type: DiMLSPrototype<TieredCredential, MlsRsSendGroup>.self,
-            mockCredentialFactory: TieredCredential.mock
-        )
+        let bob = try await bundle.addMember()
+
     }
 
-}
-
-struct TestFour<C: DiMLS.Client> {
-    let alex: C
-    let bob: C
-    let chris: C
-    let dawn: C
-
-    init(
-        type: C.Type,
-        mockCredentialFactory: (() -> C.Credential)
-    ) throws {
-        alex = try C.create(credential: mockCredentialFactory())
-        bob = try C.create(credential: mockCredentialFactory())
-        chris = try C.create(credential: mockCredentialFactory())
-        dawn = try C.create(credential: mockCredentialFactory())
-    }
 }
 
 extension DiMLSPrototype {
@@ -47,9 +42,56 @@ extension DiMLSPrototype {
     func setup(
         second: DiMLSPrototype<C, M>,
         third: DiMLSPrototype<C, M>
-    ) throws -> (Group) {
-        let firstGroup = try createGroup(diGroupId: nil)
-
-        return firstGroup
+    ) async throws {
+        //        let (_, secondKeyPackage) = try await second.currentKeyPackage
+        //        let (_, thirdKeyPackage) = try await third.currentKeyPackage
+        //
+        //        let firstGroup = try createGroup(diGroupId: nil)
+        //        try await firstGroup.stageAdd(member: secondKeyPackage)
+        //        try await firstGroup.stageAdd(member: thirdKeyPackage)
+        //
+        //        let appWelcome = "Second, meet Third".utf8Data
+        //        let encryptedAppWelcome = try await firstGroup.encryptWithCommits(
+        //            plaintext: appWelcome,
+        //            authenticating: .init()
+        //        )
+        //        #expect(encryptedAppWelcome.recipients.count == 2)
+        //
+        //        //MARK: Setup second
+        //        let secondWelcome = try #require(
+        //            encryptedAppWelcome.recipients[secondKeyPackage.credential]?
+        //                .first?
+        //                .asWelcome
+        //        )
+        //        let (_, secondWelcomeOutput) = try await second.process(
+        //            mlsWelcome: secondWelcome.mlsWelcome,
+        //            keyPackageId: nil
+        //        )
+        //
+        //        //we don't allow the application to proceed unless they can
+        //        //obtain a keypackage for everyone in that group
+        //        let (_, firstKeyPackage) = try currentKeyPackage
+        //
+        //        let secondDiGroup = try await env.bob.create(
+        //            receivedGroup: welcomeOutput,
+        //            keyPackages: [
+        //                alexKeyPackage.credential.referenceId: alexKeyPackage.keyPackage,
+        //                chrisKeyPackage.credential.referenceId: chrisKeyPackage.keyPackage,
+        //            ],
+        //            diMlsWelcome: bobWelcome
+        //        )
+        //
+        //        //MARK: Setup third
+        //        let thirdWelcome = try #require(
+        //            encryptedAppWelcome.recipients[thirdKeyPackage.credential]?
+        //                .first?
+        //                .asWelcome
+        //        )
+        //        let (_, thirdWelcomeOutput) = try await third.process(
+        //            mlsWelcome: thirdWelcome.mlsWelcome,
+        //            keyPackageId: nil
+        //        )
+        //
+        //        return firstGroup
     }
 }

@@ -72,12 +72,17 @@ extension DiMLSPrototype: DiMLS.Client {
         )
     }
 
-    public func process(mlsWelcome: Data, keyPackageId: DiMLS.KeyPackageId?) throws -> (
-        DiMLS.KeyPackageId,
-        WelcomeOutput<M>
-    ) {
+    public func process(diWelcome: DiPrototypeWelcome, keyPackageId: DiMLS.KeyPackageId?) throws
+        -> (
+            DiMLS.KeyPackageId,
+            WelcomeOutput<M>
+        )
+    {
         try mainInvitation
-            .process(mlsWelcome: mlsWelcome, keyPackageId: keyPackageId)
+            .process(
+                mlsWelcome: diWelcome.transmit.mlsWelcome,
+                keyPackageId: keyPackageId
+            )
     }
 }
 

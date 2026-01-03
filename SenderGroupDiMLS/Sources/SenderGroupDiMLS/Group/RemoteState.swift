@@ -18,27 +18,13 @@ extension DiMLSPrototype.Group {
         var lastKnownMyEpoch: EpochID?
 
         //in order oldest to newest
-        var inFlightCommits: [MyCommit]
+        var inFlightCommits: [ControlMessage]
 
-        static func new(
-            welcomeMessage: Data,
-            myEpoch: EpochID,
-            diGroupContext: DiGroupContext.Snapshot
-        ) -> Self {
+        static func new(diWelcome: DiPrototypeWelcome) -> Self {
             .init(
                 group: nil,
                 epochs: [],
-                inFlightCommits: [
-                    .init(
-                        epoch: myEpoch,
-                        commitMessage: .welcome(
-                            .init(
-                                diGroupContext: diGroupContext,
-                                mlsWelcome: welcomeMessage
-                            )
-                        )
-                    )
-                ]
+                inFlightCommits: [.welcome(diWelcome)]
             )
         }
 
@@ -49,32 +35,18 @@ extension DiMLSPrototype.Group {
             self.inFlightCommits = []
         }
 
-        func queue(
-            welcome: Data,
-            myEpoch: EpochID,
-            diGroupContext: DiGroupContext.Snapshot
-        ) throws {
+        func queue(diWelcome: DiPrototypeWelcome) throws {
             guard inFlightCommits.isEmpty else {
                 throw SenderGroupError.incorrectReceiveState
             }
-            inFlightCommits = [
-                .init(
-                    epoch: myEpoch,
-                    commitMessage: .welcome(
-                        .init(
-                            diGroupContext: diGroupContext,
-                            mlsWelcome: welcome
-                        )
-                    )
-                )
-            ]
+            inFlightCommits = [.welcome(diWelcome)]
         }
 
         private init(
             group: M.ReceiveGroup?,
             epochs: [Epoch],
             lastKnownMyEpoch: EpochID? = nil,
-            inFlightCommits: [MyCommit]
+            inFlightCommits: [ControlMessage]
         ) {
             self.group = group
             self.epochs = epochs
@@ -86,24 +58,8 @@ extension DiMLSPrototype.Group {
         init(archive: Archive) throws {
             self.epochs = try archive.epochs.map { try .init(archive: $0) }
             self.lastKnownMyEpoch = archive.lastKnownMyEpoch
-            self.inFlightCommits = archive.inFlightCommits
-        }
-
-        //TODO: actually need epoch archive
-        struct Archive: Sendable, Codable {
-            let epochs: [Epoch.Archive]  //oldest to newest
-            let lastKnownMyEpoch: EpochID?
-
-            //in order oldest to newest
-            let inFlightCommits: [MyCommit]
-        }
-
-        var archive: Archive {
-            .init(
-                epochs: epochs.map(\.archive),
-                lastKnownMyEpoch: lastKnownMyEpoch,
-                inFlightCommits: inFlightCommits
-            )
+            self.inFlightCommits = try archive.inFlightCommits
+                .map { try .init(archive: $0) }
         }
     }
 
@@ -162,12 +118,6 @@ extension DiMLSPrototype.Group {
         let dependencies: [ReferenceID: UInt64]
     }
 
-    struct MyCommit: Codable, Sendable {
-        let epoch: UInt64
-        //could be an MLS welcome
-        let commitMessage: ControlMessage
-    }
-
     struct CommitInput {
         var proposals: Set<DiMLSOperations<C>>
 
@@ -206,6 +156,25 @@ extension DiMLSPrototype.Group {
                 )
             }
         }
+    }
+}
+
+extension DiMLSPrototype.Group.RemoteState: Archivable {
+    //TODO: actually need epoch archive
+    struct Archive: Sendable, Codable {
+        let epochs: [DiMLSPrototype.Group.Epoch.Archive]  //oldest to newest
+        let lastKnownMyEpoch: DiMLSPrototype.Group.EpochID?
+
+        //in order oldest to newest
+        let inFlightCommits: [ControlMessage.Archive]
+    }
+
+    var archive: Archive {
+        .init(
+            epochs: epochs.map(\.archive),
+            lastKnownMyEpoch: lastKnownMyEpoch,
+            inFlightCommits: inFlightCommits.map { $0.archive }
+        )
     }
 }
 

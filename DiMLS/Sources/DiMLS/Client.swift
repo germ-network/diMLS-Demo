@@ -12,7 +12,7 @@ extension DiMLS {
         associatedtype Credential: DiMLSCredential
         associatedtype Invitation: DiInvitation where Invitation.Credential == Credential
         associatedtype Group: DiGroup
-        associatedtype WelcomeOutput
+        associatedtype WelcomeOutput: Sendable
         where
             Group.Credential == Credential,
             Invitation.WelcomeOutput == WelcomeOutput
@@ -37,7 +37,10 @@ extension DiMLS {
             diMlsWelcome: Group.ControlMessage.Welcome
         ) throws -> Group
 
-        func process(mlsWelcome: Data, keyPackageId: KeyPackageId?) throws -> (
+        func process(
+            diWelcome: Group.ControlMessage.Welcome,
+            keyPackageId: KeyPackageId?
+        ) throws -> (
             KeyPackageId,
             WelcomeOutput
         )
@@ -53,13 +56,6 @@ extension DiMLS {
 
         var currentKeyPackage: (keyPackageId: Data, keyPackageMessage: Data) { get throws }
 
-        //tries the HPKE init keys in active keyPackaegs
-        func initDecrypt(
-            cipherText: Data,
-            encapsulatedKey: Data,
-            context: Data
-        ) throws -> (KeyPackageId, Data)
-
         ///returns an atomic group (archive)
         ///the application determines which DiGroup it should belong to based
         ///on the resulting group's groupId
@@ -74,6 +70,6 @@ public protocol Archivable {
     associatedtype Archive: Sendable, Codable
     init(archive: Archive) throws
 
-    //helps to define this int he protocol for Actor protocols
+    //helps to define this in the protocol for Actor protocols
     //    var archive: Archive { get throws }
 }

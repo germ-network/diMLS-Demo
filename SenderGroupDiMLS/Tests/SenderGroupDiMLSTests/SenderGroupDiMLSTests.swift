@@ -11,33 +11,26 @@ import Foundation
 import SenderGroupDiMLS
 import Testing
 
-struct TestTriple<C: DiMLS.Client> {
-    let alex: C
-    let bob: C
-    let chris: C
-
-    init(
-        type: C.Type,
-        mockCredentialFactory: (() -> C.Credential)
-    ) throws {
-        alex = try C.create(credential: mockCredentialFactory())
-        bob = try C.create(credential: mockCredentialFactory())
-        chris = try C.create(credential: mockCredentialFactory())
-    }
-}
-
 struct SendGroupTest {
+    let alex: TestClient<DiMLSPrototype<TieredCredential, MlsRsSendGroup>>
+    let bob: DiMLSPrototype<TieredCredential, MlsRsSendGroup>
+    let chris: DiMLSPrototype<TieredCredential, MlsRsSendGroup>
+
+    private let bundle: TestBundle<DiMLSPrototype<TieredCredential, MlsRsSendGroup>>
+
+    init() async throws {
+        (bundle, alex) =
+            try await TestBundle
+            .create(mockCredentialFactory: TieredCredential.mock)
+        bob = try .create(credential: .mock())
+        chris = try .create(credential: .mock())
+    }
+
     @Test func testDiMLSLifecycle() async throws {
-        let env = try TestTriple(
-            type: DiMLSPrototype<TieredCredential, MlsRsSendGroup>.self,
-            mockCredentialFactory: TieredCredential.mock
-        )
+        let (_, bobKeyPackage) = try await bob.currentKeyPackage
+        let (_, chrisKeyPackage) = try await chris.currentKeyPackage
 
-        let alexGroup = try await env.alex.createGroup()
-
-        let (_, bobKeyPackage) = try await env.bob.currentKeyPackage
-        let (_, chrisKeyPackage) = try await env.chris.currentKeyPackage
-
+        let alexGroup = try await alex.client.createGroup()
         try await alexGroup.stageAdd(member: bobKeyPackage)
         try await alexGroup.stageAdd(member: chrisKeyPackage)
 
@@ -61,18 +54,18 @@ struct SendGroupTest {
         )
 
         //MARK: Bob group setup
-        let (usedKeyPackage, welcomeOutput) = try await env.bob.process(
-            mlsWelcome: bobWelcome.mlsWelcome,
+        let (usedKeyPackage, welcomeOutput) = try await bob.process(
+            diWelcome: bobWelcome,
             keyPackageId: nil
         )
 
         //we don't allow the application to proceed unless they can
         //obtain a keypackage for everyone in that group
-        let (_, alexKeyPackage) = try await env.alex.currentKeyPackage
+        let (_, alexKeyPackage) = try await alex.client.currentKeyPackage
 
         //here the app uses the groupArchive groupId to determine this is its
         //first view of the total group, and constructs a bundle
-        let bobDiGroup = try await env.bob.create(
+        let bobDiGroup = try await bob.create(
             receivedGroup: welcomeOutput,
             keyPackages: [
                 alexKeyPackage.credential.referenceId: alexKeyPackage.keyPackage,
