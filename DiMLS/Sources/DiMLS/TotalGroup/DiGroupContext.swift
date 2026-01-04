@@ -51,9 +51,14 @@ public final class DiGroupContext {
 }
 
 extension DiGroupContext {
-    public struct Removed: Sendable, Codable {
+    public struct Removed: Sendable, Codable, Equatable {
         public let referenceId: Data
         public let epoch: UInt64
+
+        public init(referenceId: Data, epoch: UInt64) {
+            self.referenceId = referenceId
+            self.epoch = epoch
+        }
     }
 }
 

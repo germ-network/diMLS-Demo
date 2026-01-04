@@ -13,12 +13,17 @@ extension DiMLS {
         associatedtype Credential: DiMLSCredential
         associatedtype Archive: Sendable
 
-        associatedtype ControlMessage: DiControlMessage
+        //internal state
+        associatedtype RemoteState: RemoteStateInterface
 
         init(archive: Archive) throws
         var archive: Archive { get throws }
 
-        ///State
+        //associated State
+        //mutable object
+        var remoteStates: [ReferenceID: RemoteState] { get }
+        var totalGroup: DiGroupContext { get }
+
         ///view of the total group membership, using the reference id
         ///Next outgoing message should align local state (internal)
         ///with observed total state
@@ -52,13 +57,6 @@ extension DiMLS {
         func stapledEncrypt(plaintext: Data) throws
             -> DiMLS.PrivateMessage<Credential>
 
-        //this returns needed commits from me but can also pull up needed
-        //dependent commits
-        func necessaryCommits(
-            recipient: DiMLS.ReferenceID,
-            messageEpoch: UInt64
-        ) throws -> [ControlMessage]
-
         //process incoming, which may be an application message, commit
         //or a welcome to another user's send group
     }
@@ -68,26 +66,29 @@ extension DiMLS {
 extension DiMLS.DiGroup {
     public func encryptWithCommits(
         plaintext: Data,
-        authenticating: Data
-    ) throws -> DiMLS.EncryptOutput<Credential, ControlMessage> {
+        authenticating: Data,
+        staplingCommit: Bool
+    ) throws -> [(Credential, DiMLS.EncryptOutput)] {
+        //use the ratchet tree
         let privateMessage = try encrypt(
             plaintext: plaintext,
             authenticating: authenticating
         )
 
-        var recipientMap = [Credential: [ControlMessage]]()
-        for recipient in privateMessage.addressees {
-            assert(recipientMap[recipient] == nil)
-            recipientMap[recipient] = try necessaryCommits(
-                recipient: recipient.referenceId,
-                messageEpoch: privateMessage.epoch
+        return try privateMessage.addressees.map { credential in
+            guard let remoteState = remoteStates[credential.referenceId] else {
+                throw DiMLSError.missingRemoteState
+            }
+
+            return (
+                credential,
+                try remoteState.package(
+                    privateMessage: privateMessage.body,
+                    epoch: privateMessage.epoch,
+                    staplingCommit: staplingCommit
+                )
             )
         }
-
-        return .init(
-            privateMessage: privateMessage.body,
-            recipients: recipientMap
-        )
     }
 }
 

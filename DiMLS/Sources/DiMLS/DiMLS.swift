@@ -17,10 +17,10 @@ public enum DiMLS {
     ///This is an output of the ratchet tree for a given context, which is addressed to a specific snapshot
     ///of the collective group.
     public struct PrivateMessage<C: DiMLSCredential>: Sendable {
-        let body: Data  //encoded MLS Private message
-        let epoch: UInt64  //we may retry transmit after a later commit
-        let sender: C
-        let addressees: [C]
+        public let body: Data  //encoded MLS Private message
+        public let epoch: UInt64  //we may retry transmit after a later commit
+        public let sender: C
+        public let addressees: [C]
 
         public init(
             body: Data,
@@ -40,9 +40,31 @@ public enum DiMLS {
         case application(plaintext: Data)
     }
 
-    public struct EncryptOutput<C: DiMLSCredential, M: DiControlMessage>: Sendable {
+    public struct EncryptOutput: Sendable {
+        //may have a commit stapled if requested
         public let privateMessage: Data
-        public let recipients: [C: [M]]
+        //if not stapled let the caller judge if it wants resend the commit
+        public let epoch: UInt64
+        //may be a welcome, may be included in the above if requested
+        public let latestCommit: Data
+        public let additionalCommits: [EpochCommit]
+
+        public init(
+            privateMessage: Data,
+            epoch: UInt64,
+            latestCommit: Data,
+            additionalCommits: [EpochCommit]
+        ) {
+            self.privateMessage = privateMessage
+            self.epoch = epoch
+            self.latestCommit = latestCommit
+            self.additionalCommits = additionalCommits
+        }
+    }
+
+    public struct EpochCommit: Sendable, Codable {
+        let epoch: UInt64
+        let commit: Data
     }
 
     //in theory, C should be contained in and extractable from the keyPackage,

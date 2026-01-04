@@ -41,21 +41,22 @@ struct SendGroupTest {
 
         let encryptedAppWelcome = try await alexGroup.encryptWithCommits(
             plaintext: appWelcome,
-            authenticating: previousContext
+            authenticating: previousContext,
+            staplingCommit: true
         )
 
         //MARK: Transmit messages in 1:1
         //ask the object for the in-flight prerequisites
-        #expect(encryptedAppWelcome.recipients.count == 2)
-        let bobWelcome = try #require(
-            encryptedAppWelcome.recipients[bobKeyPackage.credential]?
+        #expect(encryptedAppWelcome.count == 2)
+        let bobQueue = try #require(
+            encryptedAppWelcome.filter { $0.0 == bobKeyPackage.credential }
                 .first?
-                .asWelcome
+                .1
         )
 
         //MARK: Bob group setup
         let (usedKeyPackage, welcomeOutput) = try await bob.process(
-            diWelcome: bobWelcome,
+            wireWelcome: bobQueue.latestCommit,
             keyPackageId: nil
         )
 
@@ -71,7 +72,6 @@ struct SendGroupTest {
                 alexKeyPackage.credential.referenceId: alexKeyPackage.keyPackage,
                 chrisKeyPackage.credential.referenceId: chrisKeyPackage.keyPackage,
             ],
-            diMlsWelcome: bobWelcome
         )
 
         print(await bobDiGroup.totalCount)

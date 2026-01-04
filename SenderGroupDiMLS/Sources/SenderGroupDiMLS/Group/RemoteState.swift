@@ -11,20 +11,20 @@ import Foundation
 extension DiMLSPrototype.Group {
     //what do I know about their view, and what is in-flight state to them
     //doesn't yet store the first epoch they were added to
-    final class RemoteState {
+    public final class RemoteState {
         var group: M.ReceiveGroup?
         //TODO: deconstruct a MLS group into Epochs
         var epochs: [Epoch]  //oldest to newest
         var lastKnownMyEpoch: EpochID?
 
         //in order oldest to newest
-        var inFlightCommits: [ControlMessage]
+        var inFlightCommits: InFlight?
 
         static func new(diWelcome: DiPrototypeWelcome) -> Self {
             .init(
                 group: nil,
                 epochs: [],
-                inFlightCommits: [.welcome(diWelcome)]
+                inFlightCommits: .init(current: .welcome(diWelcome), previous: [])
             )
         }
 
@@ -32,21 +32,21 @@ extension DiMLSPrototype.Group {
             self.group = try .init(archive: receiveGroup)
             self.epochs = []
             self.lastKnownMyEpoch = nil
-            self.inFlightCommits = []
+            self.inFlightCommits = nil
         }
 
         func queue(diWelcome: DiPrototypeWelcome) throws {
-            guard inFlightCommits.isEmpty else {
+            guard inFlightCommits == nil else {
                 throw SenderGroupError.incorrectReceiveState
             }
-            inFlightCommits = [.welcome(diWelcome)]
+            inFlightCommits = .init(current: .welcome(diWelcome), previous: [])
         }
 
         private init(
             group: M.ReceiveGroup?,
             epochs: [Epoch],
             lastKnownMyEpoch: EpochID? = nil,
-            inFlightCommits: [ControlMessage]
+            inFlightCommits: InFlight?
         ) {
             self.group = group
             self.epochs = epochs
@@ -55,11 +55,21 @@ extension DiMLSPrototype.Group {
         }
 
         //MARK: Archive
-        init(archive: Archive) throws {
+        public init(archive: Archive) throws {
             self.epochs = try archive.epochs.map { try .init(archive: $0) }
             self.lastKnownMyEpoch = archive.lastKnownMyEpoch
             self.inFlightCommits = try archive.inFlightCommits
                 .map { try .init(archive: $0) }
+        }
+
+        func newLocal(commit: ControlMessageState) {
+            let previousCurrent = inFlightCommits?.current
+            var previousBacklog = inFlightCommits?.previous ?? []
+
+            inFlightCommits = .init(
+                current: commit,
+                previous: previousBacklog
+            )
         }
     }
 
@@ -161,19 +171,62 @@ extension DiMLSPrototype.Group {
 
 extension DiMLSPrototype.Group.RemoteState: Archivable {
     //TODO: actually need epoch archive
-    struct Archive: Sendable, Codable {
+    public struct Archive: Sendable, Codable {
         let epochs: [DiMLSPrototype.Group.Epoch.Archive]  //oldest to newest
         let lastKnownMyEpoch: DiMLSPrototype.Group.EpochID?
 
         //in order oldest to newest
-        let inFlightCommits: [ControlMessage.Archive]
+        let inFlightCommits: InFlight.Archive?
     }
 
     var archive: Archive {
         .init(
             epochs: epochs.map(\.archive),
             lastKnownMyEpoch: lastKnownMyEpoch,
-            inFlightCommits: inFlightCommits.map { $0.archive }
+            inFlightCommits: inFlightCommits?.archive
+        )
+    }
+}
+
+extension DiMLSPrototype.Group.RemoteState: RemoteStateInterface {
+    public func package(
+        privateMessage: Data,
+        epoch: UInt64,
+        staplingCommit: Bool
+    ) throws -> DiMLS.EncryptOutput {
+        let inFlightCommits = try inFlightCommits.tryUnwrap
+        let control = inFlightCommits.current
+
+        //staple
+        let body = {
+            guard staplingCommit else {
+                return privateMessage
+            }
+
+            let result = StapledMessage(
+                appMessage: privateMessage,
+                control: control.wireFormat
+            ).encode(options: .init())
+
+            return .init(result)
+        }()
+
+        let headerEncrypted = try control.headerEncrypt(
+            privateMessage: body,
+            interface: M.self
+        )
+        //
+
+        let headerEncryptedControl = try control.headerEncrypt(
+            privateMessage: .init(control.wireFormat.encode(options: .init())),
+            interface: M.self
+        )
+
+        return .init(
+            privateMessage: headerEncrypted,
+            epoch: epoch,
+            latestCommit: headerEncryptedControl,
+            additionalCommits: inFlightCommits.previous
         )
     }
 }

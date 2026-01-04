@@ -27,7 +27,7 @@ public enum MlsRsSendGroup: SendGroupMLSInterface {
         info: Data,
         keyData: Data,
         authenticating: Data
-    ) throws -> (encapsulated: Data, ciphertext: Data) {
+    ) throws -> CombinedHPKE {
         var sender = try HPKE.Sender(
             recipientKey: HPKEPrivateKey.PublicKey(
                 rawRepresentation: keyData
@@ -40,13 +40,15 @@ public enum MlsRsSendGroup: SendGroupMLSInterface {
             plainText,
             authenticating: authenticating
         )
-        return (sender.encapsulatedKey, encrypted)
+        return .init(
+            cipherText: encrypted,
+            encapsulatedKey: sender.encapsulatedKey
+        )
 
     }
 
     public static func initDecrypt(
-        cipherText: Data,
-        encapsulatedKey: Data,
+        combinedHPKE: CombinedHPKE,
         privateKeyData: Data,
         context: Data
     ) throws -> Data {
@@ -54,10 +56,10 @@ public enum MlsRsSendGroup: SendGroupMLSInterface {
             privateKey: HPKEPrivateKey(rawRepresentation: privateKeyData),
             ciphersuite: hpkeSuiteName,
             info: context,
-            encapsulatedKey: encapsulatedKey
+            encapsulatedKey: combinedHPKE.encapsulatedKey
         )
 
-        return try hpkeRecipient.open(cipherText)
+        return try hpkeRecipient.open(combinedHPKE.cipherText)
     }
 }
 
@@ -65,12 +67,12 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
     let client: MLSClientWrapper
     let group: GroupFfi
 
-    public struct Archive: Sendable {
+    public struct Archive: ReceiveGroupArchive {
         let client: MLSClientWrapper.Archive
         let mlsGroup: ManagedGroupStore.Archive
-        //this is encoded in the above but is opaque to us
-        let recipients: Set<Data>
-        let sender: Data
+        //this is encoded in the above but is opaque to us, helpful to have
+        public let recipients: Set<Data>
+        public let sender: Data
     }
 
     public init(archive: Archive) throws {

@@ -21,7 +21,7 @@ extension DiMLSPrototype {
         public var totalGroup: DiGroupContext
 
         //MARK: remote state
-        var remoteStates: [ReferenceID: RemoteState]
+        public var remoteStates: [ReferenceID: RemoteState]
 
         //Consider: do we retain remote state for members not in (removed) from
         //total group?
@@ -84,7 +84,10 @@ extension DiMLSPrototype {
                     mlsWelcome: welcome,
                     recipientInitKeyData:
                         try M
-                        .initKeyDataFrom(keyPackage: keyPackage),
+                        .initKeyDataFrom(
+                            keyPackage: keyPackage
+                        ),
+                    recipientInfo: memberId,
                     epoch: currentEpoch
                 )
 
@@ -158,9 +161,9 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     }
 
     public static func create(
-        receivedGroup: WelcomeOutput<M>,
+        receivedGroup: ProtoWelcomeOutput<M>,
         keyPackages: [ReferenceID: Data],
-        diMlsWelcome: DiPrototypeWelcome
+        //        diMlsWelcome: DiPrototypeWelcome
     ) throws -> Self {
         let (myCredential, sender, recipients) = try M.ReceiveGroup
             .createBundleFrom(receivedGroup: receivedGroup.groupArchive)
@@ -173,15 +176,18 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
         return try .init(
             myCredential: try .init(encoded: myCredential),
             totalGroup: .init(
-                prototypeWelcome: diMlsWelcome,
-                members: .init(receivedGroup.recipients + [receivedGroup.sender])
+                diWelcome: receivedGroup.diWelcome,
+                members: .init(
+                    receivedGroup.groupArchive
+                        .recipients + [receivedGroup.groupArchive.sender]
+                )
             ),
             // .init(archive: diMlsWelcome.context),
             remoteStates: [
                 senderCredential.referenceId: try .init(receiveGroup: receivedGroup.groupArchive)
             ],
             pendingState: .create(),
-            sendingState: .queued(keyPackages)  //lazily create
+            sendingState: .queued(keyPackages)
         )
     }
 
@@ -212,21 +218,6 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
         //encrypt with the current ratchet tree
         throw SenderGroupError.notImplemented
-    }
-
-    public func necessaryCommits(
-        recipient: ReferenceID,
-        messageEpoch: UInt64
-    ) throws -> [ControlMessage] {
-        guard let remoteState = remoteStates[recipient] else {
-            throw SenderGroupError.missingRecipientState
-        }
-
-        let newestEpoch = try remoteState.inFlightCommits.last.tryUnwrap.epoch
-        assert(newestEpoch >= messageEpoch)
-
-        return remoteState.inFlightCommits
-            .filter { $0.epoch <= messageEpoch }
     }
 }
 
@@ -321,11 +312,17 @@ extension DiMLSPrototype.Group {
 
         let newEpoch = try lazySendingGroup().currentEpoch()
         for remote in remoteStates.values {
-            remote.inFlightCommits
-                .append(
-                    .commit(
+            remote
+                .newLocal(
+                    commit: .commit(
                         .init(
-                            mlsCommit: commitMessage,
+                            wireFormat: .init(
+                                mlsCommit: commitMessage,
+                                //todo: propose new leaf node
+                                proposal: .init()
+                            ),
+                            //todo: symmetric header key data
+                            headerKeyData: .init(),
                             epoch: newEpoch
                         )
                     )
@@ -346,8 +343,8 @@ extension DiMLSPrototype.Group {
                     diGroupContext: totalGroup.archive,
                     mlsWelcome: welcome,
                     recipientInitKeyData:
-                        try M
-                        .initKeyDataFrom(keyPackage: newRemote.keyPackage),
+                        try M.initKeyDataFrom(keyPackage: newRemote.keyPackage),
+                    recipientInfo: referenceId,
                     epoch: newEpoch
                 )
 

@@ -25,13 +25,12 @@ public protocol SendGroupMLSInterface {
         info: Data,
         keyData: Data,
         authenticating: Data
-    ) throws -> (encapsulated: Data, ciphertext: Data)
+    ) throws -> CombinedHPKE
 
     static func initDecrypt(
-        cipherText: Data,
-        encapsulatedKey: Data,
+        combinedHPKE: CombinedHPKE,
         privateKeyData: Data,
-        context: Data
+        context: Data,
     ) throws -> Data
 }
 
@@ -49,9 +48,9 @@ public protocol SendGroupInvitation: Archivable {
     { get throws }
 
     func initDecrypt(
-        cipherText: Data,
-        encapsulatedKey: Data,
-        context: Data
+        combinedHPKE: CombinedHPKE,
+        context: Data,
+        keyPackageId: DiMLS.KeyPackageId?,
     ) throws -> (DiMLS.KeyPackageId, Data)
 
     //the invitation creates a receive group (our end of a send group)
@@ -63,8 +62,6 @@ public protocol SendGroupInvitation: Archivable {
     ) throws -> (
         DiMLS.KeyPackageId,
         ReceiveGroup.Archive,
-        sender: DiMLS.ReferenceID,
-        recipients: Set<DiMLS.ReferenceID>
     )
 }
 
@@ -97,7 +94,7 @@ public protocol SenderGroupInterface {
 }
 
 public protocol ReceiveGroupInterface {
-    associatedtype Archive: Sendable
+    associatedtype Archive: ReceiveGroupArchive
     init(archive: Archive) throws
     var archive: Archive { get throws }
 
@@ -106,4 +103,9 @@ public protocol ReceiveGroupInterface {
         sender: Data,
         recipients: Set<DiMLS.ReferenceID>
     )
+}
+
+public protocol ReceiveGroupArchive: Sendable {
+    var recipients: Set<Data> { get }
+    var sender: Data { get }
 }

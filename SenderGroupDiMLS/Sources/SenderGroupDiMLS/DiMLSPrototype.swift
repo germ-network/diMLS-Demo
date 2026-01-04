@@ -7,6 +7,7 @@
 
 import DiMLS
 import Foundation
+import SwiftCBOR
 import os
 
 public actor DiMLSPrototype<C: DiMLSCredential, M: SendGroupMLSInterface> {
@@ -61,28 +62,55 @@ extension DiMLSPrototype: DiMLS.Client {
     }
 
     public func create(
-        receivedGroup: WelcomeOutput<M>,
+        receivedGroup: ProtoWelcomeOutput<M>,
         keyPackages: [DiMLS.ReferenceID: Data],
-        diMlsWelcome: DiPrototypeWelcome
     ) throws -> Group {
         try .create(
             receivedGroup: receivedGroup,
             keyPackages: keyPackages,
-            diMlsWelcome: diMlsWelcome
         )
     }
 
-    public func process(diWelcome: DiPrototypeWelcome, keyPackageId: DiMLS.KeyPackageId?) throws
+    public func process(
+        wireWelcome: Data,
+        keyPackageId: DiMLS.KeyPackageId?
+    ) throws
         -> (
             DiMLS.KeyPackageId,
-            WelcomeOutput<M>
+            ProtoWelcomeOutput<M>
         )
     {
-        try mainInvitation
+        //header decrypt
+        let (keyPackageId, headerDecrypted) = try initDecrypt(
+            headerEncrypted: wireWelcome,
+            keyPackageId: keyPackageId
+        )
+
+        let (controlMessage, appMessage) = try StapledMessage.process(
+            headerDecrypted: headerDecrypted
+        )
+
+        guard case .welcome(let diWelcome) = controlMessage else {
+            throw SenderGroupError.generic("unexpected")
+        }
+        //how to handle the commit?
+
+        let (_keyPackageId, groupArchive) =
+            try mainInvitation
             .process(
-                mlsWelcome: diWelcome.transmit.mlsWelcome,
+                mlsWelcome: diWelcome.mlsWelcome,
                 keyPackageId: keyPackageId
             )
+        assert(_keyPackageId == keyPackageId)
+
+        return (
+            keyPackageId,
+            .init(
+                diWelcome: diWelcome,
+                groupArchive: groupArchive,
+                appPrivateMessage: appMessage
+            )
+        )
     }
 }
 

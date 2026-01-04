@@ -77,17 +77,27 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
     }
 
     public func initDecrypt(
-        cipherText: Data,
-        encapsulatedKey: Data,
-        context: Data
+        combinedHPKE: CombinedHPKE,
+        context: Data,
+        keyPackageId: DiMLS.KeyPackageId?,
     ) throws -> (
         DiMLS.KeyPackageId,
         Data
     ) {
+        if let keyPackageId {
+            let privateKeyData = try privateKeyPackages[keyPackageId].tryUnwrap
+            let plaintext = try MlsRsSendGroup.initDecrypt(
+                combinedHPKE: combinedHPKE,
+                privateKeyData: privateKeyData.keyPackageData.initKeyData,
+                context: context,
+            )
+
+            return (keyPackageId, plaintext)
+        }
+
         for (key, value) in privateKeyPackages {
             let plaintext = try? MlsRsSendGroup.initDecrypt(
-                cipherText: cipherText,
-                encapsulatedKey: encapsulatedKey,
+                combinedHPKE: combinedHPKE,
                 privateKeyData: value.keyPackageData.initKeyData,
                 context: context
             )
@@ -105,9 +115,6 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
     ) throws -> (
         DiMLS.KeyPackageId,
         MlsRsReceiveGroup.Archive,
-        sender: DiMLS.ReferenceID,
-        recipients: Set<DiMLS.ReferenceID>
-
     ) {
         if let keyPackageId {
             let (groupArchive, sender, recipients) = try joinGroup(
@@ -116,12 +123,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
                 privateKeyPackage: try privateKeyPackages[keyPackageId].tryUnwrap
             )
 
-            return (
-                keyPackageId,
-                groupArchive,
-                sender,
-                recipients
-            )
+            return (keyPackageId, groupArchive)
         } else {
             for (key, value) in privateKeyPackages {
                 do {
@@ -130,12 +132,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
                         keyPackageId: key,
                         privateKeyPackage: value
                     )
-                    return (
-                        key,
-                        groupArchive,
-                        sender,
-                        recipients
-                    )
+                    return (key, groupArchive)
                 } catch {
                     Self.logger.notice(
                         "Skipped joining group because \(error.localizedDescription)")

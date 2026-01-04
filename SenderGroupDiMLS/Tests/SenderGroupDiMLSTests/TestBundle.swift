@@ -48,43 +48,41 @@ final class TestBundle<C: DiMLS.Client> {
     //for bootstrap purposes, first member adds and ensures
     //new send group is setup and received by everyone
     func addMember(credential: C.Credential? = nil) async throws -> TestClient<C> {
-        let newClient = try C.create(
-            credential: credential ?? mockCredentialFactory()
-        )
+        let newCredential = credential ?? mockCredentialFactory()
+        let newClient = try C.create(credential: newCredential)
 
-        let (_, newKeyPackage) = try await newClient.currentKeyPackage
+        let (newKpkgId, newKeyPackage) = try await newClient.currentKeyPackage
 
         //add the new member
         let first = try members.first.tryUnwrap.group
         try await first.stageAdd(member: newKeyPackage)
 
-        let encryptedWelcome = try await first.encryptWithCommits(
+        let encryptOutputs = try await first.encryptWithCommits(
             plaintext: "introducing new member".utf8Data,
-            authenticating: .init()
+            authenticating: .init(),
+            staplingCommit: true
         )
 
-        let newWelcome = try #require(
-            encryptedWelcome.recipients[newKeyPackage.credential]?
-                .first?
-                .asWelcome
-        )
+        assert(encryptOutputs.count == 1)
+        let (credential, encryptOutput) = try #require(encryptOutputs.first)
+        assert(credential == newCredential)
 
         //new member starts receiving
         let (_, welcomeOutput) = try await newClient.process(
-            diWelcome: newWelcome,
-            keyPackageId: nil
+            wireWelcome: encryptOutput.privateMessage,
+            keyPackageId: newKpkgId
         )
 
         let newDiGroup = try await newClient.create(
             receivedGroup: welcomeOutput,
             keyPackages: keyPackages.mapValues(\.keyPackage),
-            diMlsWelcome: newWelcome
         )
 
         //new member joins
         let join = try await newDiGroup.encryptWithCommits(
             plaintext: "hi everyone".utf8Data,
-            authenticating: .init()
+            authenticating: .init(),
+            staplingCommit: true
         )
 
         //for each, process add, then join

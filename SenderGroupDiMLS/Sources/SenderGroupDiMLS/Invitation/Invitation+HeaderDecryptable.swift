@@ -7,17 +7,33 @@
 
 import DiMLS
 import Foundation
+import SwiftCBOR
 
-extension DiMLSPrototype<TieredCredential, MlsRsSendGroup>: InvitationHeaderDecryptable {
-    public func initDecrypt(
-        cipherText: Data,
-        encapsulatedKey: Data,
-        context: Data
-    ) throws -> (DiMLS.KeyPackageId, Data) {
-        try mainInvitation.mlsInvitation.initDecrypt(
-            cipherText: cipherText,
-            encapsulatedKey: encapsulatedKey,
-            context: context
+extension DiMLSPrototype {
+    func initDecrypt(
+        headerEncrypted: Data,
+        keyPackageId: DiMLS.KeyPackageId?
+    ) throws -> (
+        DiMLS.KeyPackageId,
+        Data
+    ) {
+        try initDecrypt(
+            combinedHPKE: try .init(cbor: headerEncrypted),
+            context: credential.referenceId,
+            keyPackageId: keyPackageId
         )
+    }
+
+    private func initDecrypt(
+        combinedHPKE: CombinedHPKE,
+        context: Data,
+        keyPackageId: DiMLS.KeyPackageId?
+    ) throws -> (DiMLS.KeyPackageId, Data) {
+        try mainInvitation.mlsInvitation
+            .initDecrypt(
+                combinedHPKE: combinedHPKE,
+                context: context,
+                keyPackageId: keyPackageId
+            )
     }
 }
