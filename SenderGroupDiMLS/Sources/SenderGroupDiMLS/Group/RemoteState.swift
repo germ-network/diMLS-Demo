@@ -189,6 +189,10 @@ extension DiMLSPrototype.Group.RemoteState: Archivable {
 }
 
 extension DiMLSPrototype.Group.RemoteState: RemoteStateInterface {
+    public var receivedWelcome: Bool {
+        group != nil
+    }
+
     public func package(
         privateMessage: Data,
         epoch: UInt64,

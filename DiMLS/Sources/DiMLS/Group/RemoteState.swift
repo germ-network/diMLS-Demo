@@ -14,4 +14,6 @@ public protocol RemoteStateInterface {
         epoch: UInt64,
         staplingCommit: Bool
     ) throws -> DiMLS.EncryptOutput
+
+    var receivedWelcome: Bool { get }
 }

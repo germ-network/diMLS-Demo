@@ -12,6 +12,7 @@ extension DiMLS {
     public protocol DiGroup: Actor {
         associatedtype Credential: DiMLSCredential
         associatedtype Archive: Sendable
+        associatedtype WelcomeOutput: WelcomeOutputInterface
 
         //internal state
         associatedtype RemoteState: RemoteStateInterface
@@ -59,6 +60,8 @@ extension DiMLS {
 
         //process incoming, which may be an application message, commit
         //or a welcome to another user's send group
+
+        func received(welcome: WelcomeOutput) throws
     }
 }
 
@@ -88,6 +91,49 @@ extension DiMLS.DiGroup {
                     staplingCommit: staplingCommit
                 )
             )
+        }
+    }
+
+    public func received(welcome: WelcomeOutput) throws {
+        guard welcome.diGroupId == totalGroup.diGroupId else {
+            throw DiMLSError.mismatchedGroupId
+        }
+
+        let senderReferenceId = try welcome.senderReferenceId
+
+        //is this a member of the group?
+        if totalGroup.members.contains(senderReferenceId) {
+            try expectedMember(welcome: welcome)
+        } else {
+            try newMember(welcome: welcome)
+        }
+
+        //is this a
+    }
+
+    private func newMember(welcome: WelcomeOutput) throws {
+        let senderReferenceId = try welcome.senderReferenceId
+        assert(!totalGroup.members.contains(senderReferenceId))
+
+        guard totalGroup.canAdd(try welcome.senderReferenceId) == nil else {
+            throw DiMLSError.duplicateSendGroup
+        }
+        throw DiMLSError.notImplemented
+    }
+
+    private func expectedMember(welcome: WelcomeOutput) throws {
+        let senderReferenceId = try welcome.senderReferenceId
+        assert(totalGroup.members.contains(senderReferenceId))
+
+        //where do I process this new welcome?
+        //do I already have a sendgroup for this sender?
+        if let remoteState = remoteStates[senderReferenceId] {
+            guard !remoteState.receivedWelcome else {
+                throw DiMLSError.duplicateSendGroup
+            }
+            //can setup the remoteSTate
+        } else {
+
         }
     }
 }

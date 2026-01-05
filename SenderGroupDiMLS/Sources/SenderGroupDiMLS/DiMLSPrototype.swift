@@ -62,7 +62,7 @@ extension DiMLSPrototype: DiMLS.Client {
     }
 
     public func create(
-        receivedGroup: ProtoWelcomeOutput<M>,
+        receivedGroup: ProtoWelcomeOutput<C, M>,
         keyPackages: [DiMLS.ReferenceID: Data],
     ) throws -> Group {
         try .create(
@@ -77,7 +77,7 @@ extension DiMLSPrototype: DiMLS.Client {
     ) throws
         -> (
             DiMLS.KeyPackageId,
-            ProtoWelcomeOutput<M>
+            ProtoWelcomeOutput<C, M>
         )
     {
         //header decrypt

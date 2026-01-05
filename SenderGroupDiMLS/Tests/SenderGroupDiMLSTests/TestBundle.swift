@@ -11,7 +11,7 @@ import SenderGroupDiMLS
 import Testing
 
 final class TestBundle<C: DiMLS.Client> {
-    var members: [TestClient<C>]
+    var members: [DiMLS.ReferenceID: TestClient<C>]
 
     //cache
     private var keyPackages: [DiMLS.ReferenceID: DiMLS.CredentialedKeyPackage<C.Credential>] = [:]
@@ -25,24 +25,21 @@ final class TestBundle<C: DiMLS.Client> {
 
         return (
             bundle,
-            try bundle.members.first.tryUnwrap
+            try bundle.members.values.first.tryUnwrap
         )
     }
 
     private init(mockCredentialFactory: @escaping (() -> C.Credential)) async throws {
         self.mockCredentialFactory = mockCredentialFactory
-        let firstMember = try C.create(credential: mockCredentialFactory())
+        let credential = mockCredentialFactory()
+        let firstMember = try C.create(credential: credential)
         let group = try await firstMember.createGroup(diGroupId: nil)
 
         let (_, keyPackage) = try await firstMember.currentKeyPackage
         keyPackages[keyPackage.credential.referenceId] = keyPackage
+        let member = TestClient(client: firstMember, group: group)
 
-        members = [
-            .init(
-                client: firstMember,
-                group: group
-            )
-        ]
+        members = [credential.referenceId: member]
     }
 
     //for bootstrap purposes, first member adds and ensures
@@ -54,7 +51,7 @@ final class TestBundle<C: DiMLS.Client> {
         let (newKpkgId, newKeyPackage) = try await newClient.currentKeyPackage
 
         //add the new member
-        let first = try members.first.tryUnwrap.group
+        let first = try members.values.first.tryUnwrap.group
         try await first.stageAdd(member: newKeyPackage)
 
         let encryptOutputs = try await first.encryptWithCommits(
@@ -79,19 +76,29 @@ final class TestBundle<C: DiMLS.Client> {
         )
 
         //new member joins
-        let join = try await newDiGroup.encryptWithCommits(
+        let joinOutput = try await newDiGroup.encryptWithCommits(
             plaintext: "hi everyone".utf8Data,
             authenticating: .init(),
             staplingCommit: true
         )
 
-        //for each, process add, then join
-        for member in members {
-            //            let (_, addResult) = try await member.group
+        #expect(joinOutput.count == members.count)
+
+        for (credential, channel) in joinOutput {
+            let member = try members[credential.referenceId].tryUnwrap
+
+            let (keyPackageId, welcomeOutput) = try await member.client.process(
+                wireWelcome: channel.privateMessage,
+                keyPackageId: nil
+            )
+
+            //member should be able to determine that a group exists for
+            //the diGroupId in welcomeOutput.diGroupId
+            //and forward it to its known group to adjudicate
         }
 
         let newMember = TestClient(client: newClient, group: newDiGroup)
-        members.append(newMember)
+        members[credential.referenceId] = (newMember)
 
         return newMember
     }

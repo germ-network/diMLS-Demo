@@ -11,7 +11,7 @@ import Foundation
 public final class DiGroupContext {
     ///we can join at any time, and don't need to reconstruct adds from the group membership
     public let diGroupId: Data
-    private var members: Set<DiMLS.ReferenceID>
+    private(set) var members: Set<DiMLS.ReferenceID>
     ///we do need to remember the removes, and send them to new joiners
     private var removed: [DiMLS.ReferenceID: UInt64]
 

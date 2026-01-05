@@ -8,8 +8,20 @@
 import DiMLS
 import Foundation
 
-public struct ProtoWelcomeOutput<M: SendGroupMLSInterface>: Sendable {
+public struct ProtoWelcomeOutput<C: DiMLSCredential, M: SendGroupMLSInterface> {
     let diWelcome: DiPrototypeWelcome.WireFormat
     let groupArchive: M.ReceiveGroup.Archive
     let appPrivateMessage: Data?  //still needs to be run through the synch ratchet
+}
+
+extension ProtoWelcomeOutput: WelcomeOutputInterface {
+    public var diGroupId: Data {
+        diWelcome.diGroupId
+    }
+
+    public var senderReferenceId: DiMLS.ReferenceID {
+        get throws {
+            try C(encoded: groupArchive.sender).referenceId
+        }
+    }
 }

@@ -9,12 +9,18 @@ import Foundation
 
 enum DiMLSError: Error {
     case missingRemoteState
+    case mismatchedGroupId
+    case duplicateSendGroup
+    case notImplemented
 }
 
 extension DiMLSError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .missingRemoteState: "Missing remote state"
+        case .mismatchedGroupId: "Mismatched group ID"
+        case .duplicateSendGroup: "Duplicate send group"
+        case .notImplemented: "Not implemented"
         }
     }
 }

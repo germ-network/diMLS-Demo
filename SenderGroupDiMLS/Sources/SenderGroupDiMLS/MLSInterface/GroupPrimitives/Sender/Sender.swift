@@ -67,6 +67,8 @@ public final class SendGroupMLSSender {
 
         assert(commitOutput.welcomeMessage != nil)
 
+        let commitResult = try mlsGroup.processIncomingMessage(message: commitOutput.commitMessage)
+
         try mlsGroup.writeToStorage()
         let groupStorage = try newClient.managedStore.groupArchive()
 

@@ -11,8 +11,8 @@ extension DiMLS {
     public protocol Client: Actor, Archivable {
         associatedtype Credential: DiMLSCredential
         associatedtype Invitation: DiInvitation  //where Invitation.Credential == Credential
-        associatedtype Group: DiGroup
-        associatedtype WelcomeOutput: Sendable
+        associatedtype Group: DiGroup where Group.WelcomeOutput == WelcomeOutput
+        associatedtype WelcomeOutput: WelcomeOutputInterface
         where
             Group.Credential == Credential
         //            Invitation.WelcomeOutput == WelcomeOutput
