@@ -346,6 +346,8 @@ extension DiMLSPrototype.Group {
                 )
 
                 remoteStates[referenceId] = .new(diWelcome: diWelcome)
+
+                try totalGroup.added(member: newRemote.credential.referenceId)
             }
         }
 

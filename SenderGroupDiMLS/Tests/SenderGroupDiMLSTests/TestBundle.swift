@@ -51,10 +51,10 @@ final class TestBundle<C: DiMLS.Client> {
         let (newKpkgId, newKeyPackage) = try await newClient.currentKeyPackage
 
         //add the new member
-        let first = try members.values.first.tryUnwrap.group
-        try await first.stageAdd(member: newKeyPackage)
+        let first = try members.values.first.tryUnwrap
+        try await first.group.stageAdd(member: newKeyPackage)
 
-        let encryptOutputs = try await first.encryptWithCommits(
+        let encryptOutputs = try await first.group.encryptWithCommits(
             plaintext: "introducing new member".utf8Data,
             authenticating: .init(),
             staplingCommit: true
@@ -81,8 +81,9 @@ final class TestBundle<C: DiMLS.Client> {
             authenticating: .init(),
             staplingCommit: true
         )
-
         #expect(joinOutput.count == members.count)
+
+        //now we have a commit and a welcome for everyone else to process
 
         for (credential, channel) in joinOutput {
             let member = try members[credential.referenceId].tryUnwrap
@@ -95,6 +96,31 @@ final class TestBundle<C: DiMLS.Client> {
             //member should be able to determine that a group exists for
             //the diGroupId in welcomeOutput.diGroupId
             //and forward it to its known group to adjudicate
+
+            //ideally it should tell us the dependency so we can look for the
+            //other message
+
+            if await member.client.credential == first.client.credential {
+                //the adder doesn't need to process the welcome
+                let _ = try await member.group.received(welcome: welcomeOutput)
+            } else {
+                await #expect(throws: (any Error).self) {
+                    let _ = try await member.group.received(welcome: welcomeOutput)
+                }
+
+                //will be missing one
+                let matchingAdd =
+                    try encryptOutputs
+                    .filter { $0.0 == credential }
+                    .first
+                    .tryUnwrap
+
+                let (_, addOutput) = try await member.client.process(
+                    wireWelcome: matchingAdd.1.privateMessage,
+                    keyPackageId: nil
+                )
+            }
+
         }
 
         let newMember = TestClient(client: newClient, group: newDiGroup)

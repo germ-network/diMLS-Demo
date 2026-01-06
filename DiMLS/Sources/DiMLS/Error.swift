@@ -12,6 +12,7 @@ enum DiMLSError: Error {
     case mismatchedGroupId
     case duplicateSendGroup
     case notImplemented
+    case disallowed
 }
 
 extension DiMLSError: LocalizedError {
@@ -21,6 +22,7 @@ extension DiMLSError: LocalizedError {
         case .mismatchedGroupId: "Mismatched group ID"
         case .duplicateSendGroup: "Duplicate send group"
         case .notImplemented: "Not implemented"
+        case .disallowed: "Disallowed"
         }
     }
 }

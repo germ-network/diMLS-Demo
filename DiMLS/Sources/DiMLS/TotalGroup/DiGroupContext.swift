@@ -48,6 +48,13 @@ public final class DiGroupContext {
             .init(referenceId: key, epoch: value)
         }
     }
+
+    public func added(member: DiMLS.ReferenceID) throws {
+        guard canAdd(member) else {
+            throw DiMLSError.disallowed
+        }
+        members.insert(member)
+    }
 }
 
 extension DiGroupContext {
