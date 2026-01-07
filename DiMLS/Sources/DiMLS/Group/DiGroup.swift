@@ -154,14 +154,11 @@ extension DiMLS.DiGroup {
 //we have a generic (Credential) and a non-generic and could simplify them
 public enum DiMLSOperations<C: DiMLSCredential>: Sendable {
     case add(DiMLS.CredentialedKeyPackage<C>)
-    case delete(C, at: UInt64)
 
     public init(archive: Archive) throws {
         switch archive {
         case .add(let archive):
             self = .add(try .init(archive: archive))
-        case .delete(let data, let at):
-            self = .delete(try .init(encoded: data), at: at)
         }
     }
 
@@ -169,8 +166,6 @@ public enum DiMLSOperations<C: DiMLSCredential>: Sendable {
         switch self {
         case .add(let c):
             "add \(c)"
-        case .delete(let c, let at):
-            "delete \(c) at \(at)"
         }
     }
 }
@@ -180,7 +175,6 @@ extension DiMLSOperations: Hashable {}
 extension DiMLSOperations: Archivable {
     public enum Archive: Codable, Sendable {
         case add(DiMLS.CredentialedKeyPackage<C>.Archive)
-        case delete(Data, at: UInt64)
     }
 
     public var archive: Archive {
@@ -188,8 +182,6 @@ extension DiMLSOperations: Archivable {
             switch self {
             case .add(let credentialedKeyPackage):
                 .add(credentialedKeyPackage.archive)
-            case .delete(let c, let at):
-                .delete(c.encoded, at: at)
             }
         }
     }

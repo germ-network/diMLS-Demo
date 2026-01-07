@@ -328,9 +328,7 @@ extension DiMLSOperations {
     var basicOperation: BasicMLSOperations {
         switch self {
         case .add(let credentialedKeyPackage):
-            .add(credentialedKeyPackage.keyPackage)
-        case .delete(let c, let at):
-            .remove(c.encoded)
+                .add(credentialedKeyPackage.keyPackage)
         }
     }
 }

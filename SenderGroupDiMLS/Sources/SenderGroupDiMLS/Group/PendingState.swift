@@ -83,13 +83,4 @@ extension DiMLSPrototype.Group.PendingState {
 
         pendingLocalOps[member.credential.referenceId] = .add(member)
     }
-
-    func stageDelete(member: C, epoch: UInt64) throws {
-        //already staged conflicting op? we can just replace for now
-        if let pendingOp = pendingLocalOps[member.referenceId] {
-            Logger(subsystem: "SenderGroupDiMLS", category: "validAdd")
-                .notice("substituting a staged \(pendingOp.description)")
-        }
-        pendingLocalOps[member.referenceId] = .delete(member, at: epoch)
-    }
 }
