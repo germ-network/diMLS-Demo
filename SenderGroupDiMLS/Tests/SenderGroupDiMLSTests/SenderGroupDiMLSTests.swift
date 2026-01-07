@@ -87,6 +87,12 @@ struct SendGroupTest {
     }
 }
 
+extension DiMLS.DiGroup {
+    var totalCount: Int {
+        totalGroup.count
+    }
+}
+
 extension String {
     var utf8Data: Data {
         Data(utf8)

@@ -9,15 +9,15 @@ import Foundation
 
 //higher level abstraction for the Local /
 extension DiMLS {
-    public protocol DiGroup: Actor {
+    public protocol DiGroup: Actor, Archivable {
         associatedtype Credential: DiMLSCredential
-        associatedtype Archive: Sendable
-        associatedtype WelcomeOutput: WelcomeOutputInterface
 
-        //internal state
+        //State Types
         associatedtype RemoteState: RemoteStateInterface
 
-        init(archive: Archive) throws
+        associatedtype WelcomeOutput: WelcomeOutputInterface
+
+        //Archivable
         var archive: Archive { get throws }
 
         //associated State
@@ -25,12 +25,7 @@ extension DiMLS {
         var remoteStates: [ReferenceID: RemoteState] { get }
         var totalGroup: DiGroupContext { get }
 
-        ///view of the total group membership, using the reference id
-        ///Next outgoing message should align local state (internal)
-        ///with observed total state
-        //        var totalGroup: TotalGroup { get }
-        var totalCount: Int { get }
-
+        //Deprecate:
         ///DiGgroup Operations
 
         //Local mutations only have meaning when I broadcast them into the world

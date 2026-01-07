@@ -109,10 +109,6 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     public typealias WelcomeOutput = ProtoWelcomeOutput<C, M>
     public typealias Invitation = SenderInvitation<C, M>
 
-    public var totalCount: Int {
-        totalGroup.count
-    }
-
     public func stageAdd(member: DiMLS.CredentialedKeyPackage<C>) throws {
         guard totalGroup.canAdd(member.credential.referenceId) else {
             throw SenderGroupError.unsupported
