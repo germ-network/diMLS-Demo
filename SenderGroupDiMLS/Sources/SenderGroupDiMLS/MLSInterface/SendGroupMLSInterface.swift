@@ -105,7 +105,7 @@ public protocol ReceiveGroupInterface {
     )
 }
 
-public protocol ReceiveGroupArchive: Sendable {
+public protocol ReceiveGroupArchive: Sendable, Codable {
     var recipients: Set<Data> { get }
     var sender: Data { get }
 }

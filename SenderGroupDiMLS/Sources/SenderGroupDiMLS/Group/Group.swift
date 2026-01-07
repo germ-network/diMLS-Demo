@@ -21,7 +21,7 @@ extension DiMLSPrototype {
         public var totalGroup: DiGroupContext
 
         //MARK: remote state
-        public var remoteStates: [ReferenceID: RemoteState]
+        public var receivers: [ReferenceID: Receiver]
 
         //Consider: do we retain remote state for members not in (removed) from
         //total group?
@@ -29,85 +29,97 @@ extension DiMLSPrototype {
         private var pendingState: PendingState
 
         //Sending Group
-        private var sendingState: SendingState
+        public var lazySender: LazySendChannel<Sender, PreSender>
 
         init(
             myCredential: C,
             totalGroup: DiGroupContext,
-            remoteStates: [ReferenceID: RemoteState],
+            receivers: [ReferenceID: Receiver],
             pendingState: PendingState,
-            sendingState: SendingState.Archive
+            lazySender: LazySendChannel<Sender, PreSender>
+        ) {
+            self.myCredential = myCredential
+            self.totalGroup = totalGroup
+            self.receivers = receivers
+            self.pendingState = pendingState
+            self.lazySender = lazySender
+        }
+
+        init(
+            myCredential: C,
+            totalGroup: DiGroupContext,
+            receivers: [ReferenceID: Receiver],
+            pendingState: PendingState,
+            lazySender: LazySendChannel<Sender, PreSender>.Archive
         ) throws {
             self.myCredential = myCredential
             self.totalGroup = totalGroup
-            self.remoteStates = remoteStates
+            self.receivers = receivers
             self.pendingState = pendingState
-            self.sendingState = try .init(archive: sendingState)
+            self.lazySender = try .init(archive: lazySender)
         }
 
         public init(archive: Archive) throws {
             try self.init(
                 myCredential: try .init(encoded: archive.myCredential),
                 totalGroup: .init(archive: archive.totalGroup),
-                remoteStates: archive.remoteStates.mapValues { try .init(archive: $0) },
+                receivers: archive.receivers
+                    .mapValues { try Receiver(archive: $0) },
                 pendingState: .init(archive: archive.pendingState),
-                sendingState: archive.sendingGroup
+                lazySender: try .init(archive: archive.lazySender)
             )
         }
 
-        func lazySendingGroup() throws -> M.SenderGroup {
-            switch sendingState {
-            case .queued(_):
-                try createSendGroup()
-            case .group(let senderGroup):
-                senderGroup
-            }
-        }
-
-        private func createSendGroup() throws -> M.SenderGroup {
-            let keyPackages = try sendingState.asQueued
-            guard totalGroup.count == keyPackages.count + 1 else {
-                throw SenderGroupError.incorrectSendState
-            }
-
-            //create group with known total members
-            let (sendingGroupArchive, _welcome, currentEpoch) = try M.SenderGroup.create(
-                myCredential: myCredential.encoded,
-                adding: .init(keyPackages.values)
-            )
-
-            let welcome = try _welcome.tryUnwrap
-
-            for (memberId, keyPackage) in keyPackages {
-                let diWelcome = DiPrototypeWelcome(
-                    diGroupContext: totalGroup.archive,
-                    mlsWelcome: welcome,
-                    recipientInitKeyData:
-                        try M
-                        .initKeyDataFrom(
-                            keyPackage: keyPackage
-                        ),
-                    recipientInfo: memberId,
-                    epoch: currentEpoch
-                )
-
-                if let remoteState = remoteStates[memberId] {
-                    try remoteState.queue(diWelcome: diWelcome)
-                } else {
-                    remoteStates[memberId] = .new(diWelcome: diWelcome)
-                }
-            }
-
-            sendingState = .group(try .init(archive: sendingGroupArchive))
-
-            return try sendingState.asGroup
-        }
+        //        private func createSendGroup() throws -> M.SenderGroup {
+        //            let keyPackages = try sendChannel.state.asQueued
+        //            guard totalGroup.count == keyPackages.count + 1 else {
+        //                throw SenderGroupError.incorrectSendState
+        //            }
+        //
+        //            //create group with known total members
+        //            let (sendingGroupArchive, _welcome, currentEpoch) = try M.SenderGroup.create(
+        //                myCredential: myCredential.encoded,
+        //                adding: .init(keyPackages.values)
+        //            )
+        //
+        //            let welcome = try _welcome.tryUnwrap
+        //
+        //            for (memberId, keyPackage) in keyPackages {
+        //                let diWelcome = DiPrototypeWelcome(
+        //                    diGroupContext: totalGroup.archive,
+        //                    mlsWelcome: welcome,
+        //                    recipientInitKeyData:
+        //                        try M
+        //                        .initKeyDataFrom(
+        //                            keyPackage: keyPackage
+        //                        ),
+        //                    recipientInfo: memberId,
+        //                    epoch: currentEpoch
+        //                )
+        //
+        //                if let remoteState = remoteStates[memberId] {
+        //                    try remoteState.queue(diWelcome: diWelcome)
+        //                } else {
+        //                    remoteStates[memberId] = .new(diWelcome: diWelcome)
+        //                }
+        //            }
+        //
+        //            sendChannel.state = .group(try .init(archive: sendingGroupArchive))
+        //
+        //            return try sendChannel.state.asGroup
+        //        }
     }
 }
 
 extension DiMLSPrototype.Group: DiMLS.DiGroup {
+
+    public typealias Credential = C
+
+    public func received(welcome: ProtoWelcomeOutput<C, M>) throws {
+        throw SenderGroupError.notImplemented
+    }
+
     public typealias WelcomeOutput = ProtoWelcomeOutput<C, M>
-    public typealias Invitation = SenderInvitation<C, M>
 
     public func stageAdd(member: DiMLS.CredentialedKeyPackage<C>) throws {
         guard totalGroup.canAdd(member.credential.referenceId) else {
@@ -117,22 +129,24 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
     }
 
-    public func stageDelete(member: C) throws {
-        let epoch = try validDelete(member: member)
-        try pendingState.stageDelete(member: member, epoch: epoch)
-    }
+    //deprecate
 
-    public func stageNewLocalKeyMaterial() throws {
+    //    public func stageDelete(member: C) throws {
+    //        let epoch = try validDelete(member: member)
+    //        try pendingState.stageDelete(member: member, epoch: epoch)
+    //    }
 
-    }
-
-    public func receive(ciphertext: Data, from: C) throws -> DiMLS.DecryptOutput {
-        throw SenderGroupError.notImplemented
-    }
-
-    public func inFlightFor(remote: C) throws -> [Data] {
-        throw SenderGroupError.notImplemented
-    }
+    //    public func stageNewLocalKeyMaterial() throws {
+    //
+    //    }
+    //
+    //    public func receive(ciphertext: Data, from: C) throws -> DiMLS.DecryptOutput {
+    //        throw SenderGroupError.notImplemented
+    //    }
+    //
+    //    public func inFlightFor(remote: C) throws -> [Data] {
+    //        throw SenderGroupError.notImplemented
+    //    }
 
     static func create(
         diGroupId: Data?,
@@ -148,11 +162,13 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
                 members: .init([myCredential.referenceId]),
                 removed: [:]
             ),
-            remoteStates: [:],
+            receivers: [:],
             pendingState: .create(),
-            sendingState: .group(
-                try M.SenderGroup
-                    .create(myCredential: myCredential.encoded, adding: []).0
+            lazySender: .ready(
+                .init(
+                    mlsGroup: try M.SenderGroup
+                        .create(myCredential: myCredential.encoded, adding: []).0
+                )
             )
         )
     }
@@ -166,7 +182,8 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
             .createBundleFrom(receivedGroup: receivedGroup.groupArchive)
 
         let senderCredential = try C(encoded: sender)
-        return try .init(
+
+        return .init(
             myCredential: try .init(encoded: myCredential),
             totalGroup: .init(
                 diWelcome: receivedGroup.diWelcome,
@@ -175,52 +192,71 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
                         .recipients + [receivedGroup.groupArchive.sender]
                 )
             ),
-            // .init(archive: diMlsWelcome.context),
-            remoteStates: [
-                senderCredential.referenceId: try .init(receiveGroup: receivedGroup.groupArchive)
+            receivers: [
+                senderCredential.referenceId: try .init(
+                    newGroupArchive: receivedGroup.groupArchive
+
+                )
             ],
             pendingState: .create(),
-            sendingState: .queued(keyPackages)
-        )
-    }
-
-    public func encrypt(
-        plaintext: Data,
-        authenticating: Data
-    ) throws -> DiMLS.PrivateMessage<C> {
-        let commitEffect = try commitIfNecessary()
-
-        let encrypted = try lazySendingGroup().encrypt(
-            plaintext: plaintext,
-            authenticating: authenticating,
+            lazySender: .queued(.init(keyPackages: keyPackages))
         )
 
-        return .init(
-            body: encrypted,
-            epoch: try lazySendingGroup().currentEpoch(),
-            sender: myCredential,
-            addressees: try lazySendingGroup().recipients()
-                .map { try .init(encoded: $0) }
-        )
+        //        return try .init(
+        //            myCredential: try .init(encoded: myCredential),
+        //            totalGroup: .init(
+        //                diWelcome: receivedGroup.diWelcome,
+        //                members: .init(
+        //                    receivedGroup.groupArchive
+        //                        .recipients + [receivedGroup.groupArchive.sender]
+        //                )
+        //            ),
+        //            // .init(archive: diMlsWelcome.context),
+        //            remoteStates: [
+        //                senderCredential.referenceId: try .init(receiveGroup: receivedGroup.groupArchive)
+        //            ],
+        //            pendingState: .create(),
+        //            sendingState: .queued(keyPackages)
+        //        )
     }
 
-    public func stapledEncrypt(
-        plaintext: Data
-    ) throws -> DiMLS.PrivateMessage<C> {
-        let commitEffect = try commitIfNecessary()
+    //    public func encrypt(
+    //        plaintext: Data,
+    //        authenticating: Data
+    //    ) throws -> DiMLS.PrivateMessage<C> {
+    //        let commitEffect = try commitIfNecessary()
+    //
+    //        let encrypted = try lazySendingGroup().encrypt(
+    //            plaintext: plaintext,
+    //            authenticating: authenticating,
+    //        )
+    //
+    //        return .init(
+    //            body: encrypted,
+    //            epoch: try lazySendingGroup().currentEpoch(),
+    //            sender: myCredential,
+    //            addressees: try lazySendingGroup().recipients()
+    //                .map { try .init(encoded: $0) }
+    //        )
+    //    }
 
-        //encrypt with the current ratchet tree
-        throw SenderGroupError.notImplemented
-    }
+    //    public func stapledEncrypt(
+    //        plaintext: Data
+    //    ) throws -> DiMLS.PrivateMessage<C> {
+    //        let commitEffect = try commitIfNecessary()
+    //
+    //        //encrypt with the current ratchet tree
+    //        throw SenderGroupError.notImplemented
+    //    }
 }
 
 extension DiMLSPrototype.Group: Archivable {
     public struct Archive: Sendable, Codable {
         let myCredential: Data
         let totalGroup: DiGroupContext.Archive
-        let remoteStates: [ReferenceID: RemoteState.Archive]
+        let receivers: [ReferenceID: Receiver.Archive]
         let pendingState: PendingState.Archive
-        let sendingGroup: SendingState.Archive
+        let lazySender: LazySendChannel<Sender, PreSender>.Archive
     }
 
     public var archive: Archive {
@@ -228,9 +264,9 @@ extension DiMLSPrototype.Group: Archivable {
             .init(
                 myCredential: myCredential.encoded,
                 totalGroup: totalGroup.archive,
-                remoteStates: remoteStates.mapValues(\.archive),
+                receivers: try receivers.mapValues { try $0.archive },
                 pendingState: try pendingState.archive,
-                sendingGroup: try sendingState.archive
+                lazySender: try lazySender.archive
             )
         }
     }
@@ -238,30 +274,30 @@ extension DiMLSPrototype.Group: Archivable {
 
 extension DiMLSPrototype.Group {
     ///returns the last known epoch of the member to be removed
-    private func validDelete(member: C) throws -> UInt64 {
-        guard let remoteState = remoteStates[member.referenceId] else {
-            throw SenderGroupError.notCurrentMember
-        }
-
-        //could dedupe with pendingFollowOps, or defer to commit creation
-        return try (remoteState.epochs.last?.epochCounter).tryUnwrap
-    }
+    //    private func validDelete(member: C) throws -> UInt64 {
+    //        guard let remoteState = remoteStates[member.referenceId] else {
+    //            throw SenderGroupError.notCurrentMember
+    //        }
+    //
+    //        //could dedupe with pendingFollowOps, or defer to commit creation
+    //        return try (remoteState.epochs.last?.epochCounter).tryUnwrap
+    //    }
 
     //should return a result
-    private func commitIfNecessary() throws -> CommitEffect? {
-        guard pendingState.commitNeeded else {
-            return nil
-        }
-        return try commit()
-    }
+    //    private func commitIfNecessary() throws -> CommitEffect? {
+    //        guard pendingState.commitNeeded else {
+    //            return nil
+    //        }
+    //        return try commit()
+    //    }
 
-    private func commit() throws -> CommitEffect {
-        assert(pendingState.commitNeeded)
-
-        let input = try prepareCommit()
-
-        return try commit(input: input)
-    }
+    //    private func commit() throws -> CommitEffect {
+    //        assert(pendingState.commitNeeded)
+    //
+    //        let input = try prepareCommit()
+    //
+    //        return try commit(input: input)
+    //    }
 
     private func prepareCommit() throws -> CommitInput {
         var result = CommitInput()
@@ -282,80 +318,80 @@ extension DiMLSPrototype.Group {
         return result
     }
 
-    private func commit(input: CommitInput) throws -> CommitEffect {
-        var newRemotes: [DiMLS.CredentialedKeyPackage<C>] = []
+    //    private func commit(input: CommitInput) throws -> CommitEffect {
+    //        var newRemotes: [DiMLS.CredentialedKeyPackage<C>] = []
+    //
+    //        //modify group
+    //        for action in input.proposals {
+    //            switch action {
+    //            case .add(let credentialKeyPackage):
+    //                newRemotes.append(credentialKeyPackage)
+    //            case .delete(let credential, at: let epoch):
+    //                throw SenderGroupError.notImplemented
+    //            }
+    //        }
+    //
+    //        let (commitMessage, welcome) = try lazySendingGroup().commit(
+    //            input: input.basicInput,
+    //            authenticating: .init()
+    //        )
+    //
+    //        //load the new commit in each remote group
+    //        //        let commitMessage = try commitOutput.commitMessage.toBytes()
+    //
+    //        let newEpoch = try lazySendingGroup().currentEpoch()
+    //        for remote in remoteStates.values {
+    //            remote
+    //                .newLocal(
+    //                    commit: .commit(
+    //                        .init(
+    //                            wireFormat: .init(
+    //                                mlsCommit: commitMessage,
+    //                                //todo: propose new leaf node
+    //                                proposal: .init()
+    //                            ),
+    //                            //todo: symmetric header key data
+    //                            headerKeyData: .init(),
+    //                            epoch: newEpoch
+    //                        )
+    //                    )
+    //                )
+    //        }
+    //
+    //        if !newRemotes.isEmpty {
+    //            let welcome = try (welcome.tryUnwrap)
+    //
+    //            for newRemote in newRemotes {
+    //                let referenceId = newRemote.credential.referenceId
+    //
+    //                guard remoteStates[referenceId] == nil else {
+    //                    throw SenderGroupError.duplicateMember
+    //                }
+    //
+    //                let diWelcome = DiPrototypeWelcome(
+    //                    diGroupContext: totalGroup.archive,
+    //                    mlsWelcome: welcome,
+    //                    recipientInitKeyData:
+    //                        try M.initKeyDataFrom(keyPackage: newRemote.keyPackage),
+    //                    recipientInfo: referenceId,
+    //                    epoch: newEpoch
+    //                )
+    //
+    //                remoteStates[referenceId] = .new(diWelcome: diWelcome)
+    //
+    //                try totalGroup.added(member: newRemote.credential.referenceId)
+    //            }
+    //        }
+    //
+    //        return .init(
+    //            didIntroduceNewPubKey: input.newSenderLeafNode,
+    //            localOps: [],
+    //            followOps: [],
+    //            dependencies: [:]
+    //        )
+    //    }
 
-        //modify group
-        for action in input.proposals {
-            switch action {
-            case .add(let credentialKeyPackage):
-                newRemotes.append(credentialKeyPackage)
-            case .delete(let credential, at: let epoch):
-                throw SenderGroupError.notImplemented
-            }
-        }
-
-        let (commitMessage, welcome) = try lazySendingGroup().commit(
-            input: input.basicInput,
-            authenticating: .init()
-        )
-
-        //load the new commit in each remote group
-        //        let commitMessage = try commitOutput.commitMessage.toBytes()
-
-        let newEpoch = try lazySendingGroup().currentEpoch()
-        for remote in remoteStates.values {
-            remote
-                .newLocal(
-                    commit: .commit(
-                        .init(
-                            wireFormat: .init(
-                                mlsCommit: commitMessage,
-                                //todo: propose new leaf node
-                                proposal: .init()
-                            ),
-                            //todo: symmetric header key data
-                            headerKeyData: .init(),
-                            epoch: newEpoch
-                        )
-                    )
-                )
-        }
-
-        if !newRemotes.isEmpty {
-            let welcome = try (welcome.tryUnwrap)
-
-            for newRemote in newRemotes {
-                let referenceId = newRemote.credential.referenceId
-
-                guard remoteStates[referenceId] == nil else {
-                    throw SenderGroupError.duplicateMember
-                }
-
-                let diWelcome = DiPrototypeWelcome(
-                    diGroupContext: totalGroup.archive,
-                    mlsWelcome: welcome,
-                    recipientInitKeyData:
-                        try M.initKeyDataFrom(keyPackage: newRemote.keyPackage),
-                    recipientInfo: referenceId,
-                    epoch: newEpoch
-                )
-
-                remoteStates[referenceId] = .new(diWelcome: diWelcome)
-
-                try totalGroup.added(member: newRemote.credential.referenceId)
-            }
-        }
-
-        return .init(
-            didIntroduceNewPubKey: input.newSenderLeafNode,
-            localOps: [],
-            followOps: [],
-            dependencies: [:]
-        )
-    }
-
-    private func currentEpochEncrypt(message: Data, authenticating: Data) throws -> Data {
-        try lazySendingGroup().encrypt(plaintext: message, authenticating: authenticating)
-    }
+    //    private func currentEpochEncrypt(message: Data, authenticating: Data) throws -> Data {
+    //        try lazySendingGroup().encrypt(plaintext: message, authenticating: authenticating)
+    //    }
 }

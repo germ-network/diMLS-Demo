@@ -10,8 +10,8 @@ import Foundation
 
 //if we lazily construct a group then we have a pre-construction
 //state where we queue up
-extension DiMLSPrototype.Group {
-    enum SendingState {
+extension DiMLSPrototype.Group.Sender {
+    enum State {
         case queued([DiMLS.ReferenceID: Data])
         case group(M.SenderGroup)
 
@@ -36,7 +36,7 @@ extension DiMLSPrototype.Group {
     }
 }
 
-extension DiMLSPrototype.Group.SendingState {
+extension DiMLSPrototype.Group.Sender.State: Archivable {
     enum Archive: Sendable, Codable {
         case queued([DiMLS.ReferenceID: Data])
         case group(M.SenderGroup.Archive)

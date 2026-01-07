@@ -15,13 +15,13 @@ import os
 //remote state changes can make staged actions redundant, but should not come into conflict in ways that require user intervention
 
 extension DiMLSPrototype.Group {
-    class PendingState {
+    final class PendingState {
         var applicationRequestsNewKeyDistribution: Bool
         var pendingLocalOps: [DiMLS.ReferenceID: DiMLSOperations<C>]
         //this includes incorporating PCS updates
         var pendingFollowOps: [DiMLS.ReferenceID: DiMLSOperations<C>]
 
-        static func create() -> PendingState {
+        static func create() -> Self {
             .init(
                 applicationRequestsNewKeyDistribution: false,
                 pendingLocalOps: [:],

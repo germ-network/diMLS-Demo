@@ -13,7 +13,9 @@ extension DiMLS {
         associatedtype Credential: DiMLSCredential
 
         //State Types
-        associatedtype RemoteState: RemoteStateInterface
+        associatedtype Receiver: ReceiveChannel
+        associatedtype Sender: SendChannel
+        associatedtype PreSender: PreSendChannel
 
         associatedtype WelcomeOutput: WelcomeOutputInterface
 
@@ -22,25 +24,32 @@ extension DiMLS {
 
         //associated State
         //mutable object
-        var remoteStates: [ReferenceID: RemoteState] { get }
+
         var totalGroup: DiGroupContext { get }
+        var receivers: [ReferenceID: Receiver] { get }
+        var lazySender: LazySendChannel<Sender, PreSender> { get set }
+
+        func stageAdd(member: DiMLS.CredentialedKeyPackage<Credential>) throws
+        func received(welcome: WelcomeOutput) throws
 
         //Deprecate:
         ///DiGgroup Operations
+        //        associatedtype RemoteState: RemoteStateInterface
+        //        var remoteStates: [ReferenceID: RemoteState] { get }
 
         //Local mutations only have meaning when I broadcast them into the world
-        func stageAdd(member: DiMLS.CredentialedKeyPackage<Credential>) throws
-        func stageDelete(member: Credential) throws
-        //application should drive if new key material is needed
-        func stageNewLocalKeyMaterial() throws
+        //        func stageAdd(member: DiMLS.CredentialedKeyPackage<Credential>) throws
+        //        func stageDelete(member: Credential) throws
+        //        //application should drive if new key material is needed
+        //        func stageNewLocalKeyMaterial() throws
 
         ///DiGroup 1:1 Control Plane
         ///expect sender crendential implicit in assigned transport path
-        func receive(ciphertext: Data, from: Credential) throws -> DiMLS.DecryptOutput
+        //        func receive(ciphertext: Data, from: Credential) throws -> DiMLS.DecryptOutput
 
         //let the application get and resend unack'd commits
         //TODO: attach metadata to the result like an epoch no
-        func inFlightFor(remote: Credential) throws -> [Data]
+        //        func inFlightFor(remote: Credential) throws -> [Data]
 
         //Application messages
         //this will commit any pending changes
@@ -48,63 +57,72 @@ extension DiMLS {
         //for now, authenticated data is included in the output
         //(because MLS does in the PrivateMessage format)
         //returns private message and recipients
-        func encrypt(plaintext: Data, authenticating: Data) throws
-            -> DiMLS.PrivateMessage<Credential>
-        func stapledEncrypt(plaintext: Data) throws
-            -> DiMLS.PrivateMessage<Credential>
+        //        func encrypt(plaintext: Data, authenticating: Data) throws
+        //            -> DiMLS.PrivateMessage<Credential>
+        //        func stapledEncrypt(plaintext: Data) throws
+        //            -> DiMLS.PrivateMessage<Credential>
 
         //process incoming, which may be an application message, commit
         //or a welcome to another user's send group
 
-        func received(welcome: WelcomeOutput) throws
     }
 }
 
-//full-featured compound api's
 extension DiMLS.DiGroup {
     public func encryptWithCommits(
         plaintext: Data,
         authenticating: Data,
         staplingCommit: Bool
     ) throws -> [(Credential, DiMLS.EncryptOutput)] {
-        //use the ratchet tree
-        let privateMessage = try encrypt(
-            plaintext: plaintext,
-            authenticating: authenticating
-        )
-
-        return try privateMessage.addressees.map { credential in
-            guard let remoteState = remoteStates[credential.referenceId] else {
-                throw DiMLSError.missingRemoteState
-            }
-
-            return (
-                credential,
-                try remoteState.package(
-                    privateMessage: privateMessage.body,
-                    epoch: privateMessage.epoch,
-                    staplingCommit: staplingCommit
-                )
-            )
-        }
+        throw DiMLSError.notImplemented
     }
+}
 
-    public func received(welcome: WelcomeOutput) throws {
-        guard welcome.diGroupId == totalGroup.diGroupId else {
-            throw DiMLSError.mismatchedGroupId
-        }
+//(Deprecate) full-featured compound api's
+extension DiMLS.DiGroup {
+    //    public func encryptWithCommits(
+    //        plaintext: Data,
+    //        authenticating: Data,
+    //        staplingCommit: Bool
+    //    ) throws -> [(Credential, DiMLS.EncryptOutput)] {
+    //        //use the ratchet tree
+    //        let privateMessage = try encrypt(
+    //            plaintext: plaintext,
+    //            authenticating: authenticating
+    //        )
+    //
+    //        return try privateMessage.addressees.map { credential in
+    //            guard let remoteState = remoteStates[credential.referenceId] else {
+    //                throw DiMLSError.missingRemoteState
+    //            }
+    //
+    //            return (
+    //                credential,
+    //                try remoteState.package(
+    //                    privateMessage: privateMessage.body,
+    //                    epoch: privateMessage.epoch,
+    //                    staplingCommit: staplingCommit
+    //                )
+    //            )
+    //        }
+    //    }
 
-        let senderReferenceId = try welcome.senderReferenceId
-
-        //is this a member of the group?
-        if totalGroup.members.contains(senderReferenceId) {
-            try expectedMember(welcome: welcome)
-        } else {
-            try newMember(welcome: welcome)
-        }
-
-        //is this a
-    }
+    //    public func received(welcome: WelcomeOutput) throws {
+    //        guard welcome.diGroupId == totalGroup.diGroupId else {
+    //            throw DiMLSError.mismatchedGroupId
+    //        }
+    //
+    //        let senderReferenceId = try welcome.senderReferenceId
+    //
+    //        //is this a member of the group?
+    //        if totalGroup.members.contains(senderReferenceId) {
+    //            try expectedMember(welcome: welcome)
+    //        } else {
+    //            try newMember(welcome: welcome)
+    //        }
+    //
+    //        //is this a
+    //    }
 
     private func newMember(welcome: WelcomeOutput) throws {
         let senderReferenceId = try welcome.senderReferenceId
@@ -116,21 +134,21 @@ extension DiMLS.DiGroup {
         throw DiMLSError.notImplemented
     }
 
-    private func expectedMember(welcome: WelcomeOutput) throws {
-        let senderReferenceId = try welcome.senderReferenceId
-        assert(totalGroup.members.contains(senderReferenceId))
-
-        //where do I process this new welcome?
-        //do I already have a sendgroup for this sender?
-        if let remoteState = remoteStates[senderReferenceId] {
-            guard !remoteState.receivedWelcome else {
-                throw DiMLSError.duplicateSendGroup
-            }
-            //can setup the remoteSTate
-        } else {
-
-        }
-    }
+    //    private func expectedMember(welcome: WelcomeOutput) throws {
+    //        let senderReferenceId = try welcome.senderReferenceId
+    //        assert(totalGroup.members.contains(senderReferenceId))
+    //
+    //        //where do I process this new welcome?
+    //        //do I already have a sendgroup for this sender?
+    //        if let remoteState = remoteStates[senderReferenceId] {
+    //            guard !remoteState.receivedWelcome else {
+    //                throw DiMLSError.duplicateSendGroup
+    //            }
+    //            //can setup the remoteSTate
+    //        } else {
+    //
+    //        }
+    //    }
 }
 
 //we have a generic (Credential) and a non-generic and could simplify them
