@@ -20,18 +20,6 @@ extension DiMLSPrototype.Group {
             self.mlsGroup = try .init(archive: archive.mlsGroup)
         }
     }
-
-    public final class PreSender {
-        let keyPackages: [DiMLS.ReferenceID: Data]
-
-        init(keyPackages: [DiMLS.ReferenceID: Data]) {
-            self.keyPackages = keyPackages
-        }
-
-        public init(archive: Archive) throws {
-            self.keyPackages = archive.keyPackages
-        }
-    }
 }
 
 extension DiMLSPrototype.Group.Sender: SendChannel {
@@ -47,15 +35,5 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         get throws {
             try .init(mlsGroup: mlsGroup.archive)
         }
-    }
-}
-
-extension DiMLSPrototype.Group.PreSender: PreSendChannel {
-    public var archive: Archive {
-        .init(keyPackages: keyPackages)
-    }
-
-    public struct Archive: Sendable, Codable {
-        let keyPackages: [DiMLS.ReferenceID: Data]
     }
 }

@@ -205,8 +205,9 @@ extension DiGroupContext.Removed: @retroactive CBOREncodable {
 extension [DiMLS.ReferenceID: Bool]: @retroactive CBOREncodable {
     init(cborMap: [CBOR: CBOR]) throws {
         //a bit gross as we have to unpack types on each value
-    
-        let transformed: [(Data, Bool)] = try cborMap
+
+        let transformed: [(Data, Bool)] =
+            try cborMap
             .map { key, value in
                 guard case .byteString(let data) = key else {
                     throw CBORUsageError.incorrectDecodeType
@@ -216,9 +217,11 @@ extension [DiMLS.ReferenceID: Bool]: @retroactive CBOREncodable {
                 }
                 return (Data(data), bool)
             }
-        
-        self = try .init(transformed, uniquingKeysWith: { _, _ in
-            throw CBORUsageError.duplicateKey
-        })
+
+        self = try .init(
+            transformed,
+            uniquingKeysWith: { _, _ in
+                throw CBORUsageError.duplicateKey
+            })
     }
 }

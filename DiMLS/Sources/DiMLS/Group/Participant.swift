@@ -7,10 +7,9 @@
 
 import Foundation
 
-
-//exists for clients to reason about 
+//exists for clients to reason about
 extension DiMLS {
-    enum Participant<Credential: DiMLSCredential>{
+    public enum Participant<Credential: DiMLSCredential> {
         case credential(Credential)
         case referenceId(DiMLS.ReferenceID)
     }

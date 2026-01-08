@@ -15,7 +15,6 @@ extension DiMLS {
         //State Types
         associatedtype Receiver: ReceiveChannel
         associatedtype Sender: SendChannel
-        associatedtype PreSender: PreSendChannel
 
         associatedtype WelcomeOutput: WelcomeOutputInterface
 
@@ -27,7 +26,7 @@ extension DiMLS {
 
         var totalGroup: DiGroupContext { get }
         var receivers: [ReferenceID: Receiver] { get }
-        var lazySender: LazySendChannel<Sender, PreSender> { get set }
+        var lazySender: LazySendChannel<Sender> { get set }
 
         func stageAdd(member: DiMLS.CredentialedKeyPackage<Credential>) throws
         func received(welcome: WelcomeOutput) throws
@@ -69,17 +68,31 @@ extension DiMLS {
 }
 
 extension DiMLS.DiGroup {
+    public typealias CredentialKeyPackageFetcher = (Credential) async throws -> Data
+    public typealias ReferenceIdKeyPackageFetcher = (
+        DiMLS.ReferenceID
+    ) async throws -> Data
 
-    
+    public func setupChannel(
+        credentialFetcher: CredentialKeyPackageFetcher,
+        referenceIdFetcher: ReferenceIdKeyPackageFetcher
+    ) async throws {
+        guard case .queued = lazySender else {
+            if case .creating(let task) = lazySender {
+                try await task.value
+            }
+            return
+        }
+
+    }
+
     public func encryptWithCommits(
         plaintext: Data,
         authenticating: Data,
         staplingCommit: Bool
     ) throws -> [(Credential, DiMLS.EncryptOutput)] {
-        //construct group, lazily if needed
-        
-        
-        
+        let sendGroup = try lazySender.readyChannel
+
         throw DiMLSError.notImplemented
     }
 }

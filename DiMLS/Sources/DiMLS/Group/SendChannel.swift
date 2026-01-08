@@ -13,19 +13,31 @@ public protocol SendChannel: Archivable {
 }
 
 public protocol PreSendChannel: Archivable {
+    associatedtype Credential: DiMLSCredential
+    var recipients: [DiMLS.ReferenceID: DiMLS.Participant<Credential>] { get }
     var archive: Archive { get throws }
 }
 
-public enum LazySendChannel<R: SendChannel, Q: PreSendChannel> {
+public enum LazySendChannel<R: SendChannel> {
     case ready(R)
-    case queued(Q)
+    case queued
+    case creating(Task<Void, Error>)  //serves as a mutex on snapshot of Q state
 
     public init(archive: Archive) throws {
         switch archive {
         case .ready(let archive):
             self = .ready(try .init(archive: archive))
-        case .queued(let archive):
-            self = .queued(try .init(archive: archive))
+        case .queued:
+            self = .queued
+        }
+    }
+
+    var readyChannel: R {
+        get throws {
+            guard case .ready(let r) = self else {
+                throw DiMLSError.sendGroupNotReady
+            }
+            return r
         }
     }
 }
@@ -33,7 +45,7 @@ public enum LazySendChannel<R: SendChannel, Q: PreSendChannel> {
 extension LazySendChannel: Archivable {
     public enum Archive: Sendable, Codable {
         case ready(R.Archive)
-        case queued(Q.Archive)
+        case queued
     }
 
     public var archive: Archive {
@@ -41,10 +53,11 @@ extension LazySendChannel: Archivable {
             switch self {
             case .ready(let r):
                 try .ready(r.archive)
-            case .queued(let q):
-                try .queued(q.archive)
+            case .queued:
+                try .queued
+            case .creating:
+                try .queued
             }
         }
     }
 }
- 

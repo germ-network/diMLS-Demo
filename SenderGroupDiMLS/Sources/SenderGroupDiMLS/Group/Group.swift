@@ -29,14 +29,14 @@ extension DiMLSPrototype {
         private var pendingState: PendingState
 
         //Sending Group
-        public var lazySender: LazySendChannel<Sender, PreSender>
+        public var lazySender: LazySendChannel<Sender>
 
         init(
             myCredential: C,
             totalGroup: DiGroupContext,
             receivers: [ReferenceID: Receiver],
             pendingState: PendingState,
-            lazySender: LazySendChannel<Sender, PreSender>
+            lazySender: LazySendChannel<Sender>
         ) {
             self.myCredential = myCredential
             self.totalGroup = totalGroup
@@ -50,7 +50,7 @@ extension DiMLSPrototype {
             totalGroup: DiGroupContext,
             receivers: [ReferenceID: Receiver],
             pendingState: PendingState,
-            lazySender: LazySendChannel<Sender, PreSender>.Archive
+            lazySender: LazySendChannel<Sender>.Archive
         ) throws {
             self.myCredential = myCredential
             self.totalGroup = totalGroup
@@ -199,7 +199,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
                 )
             ],
             pendingState: .create(),
-            lazySender: .queued(.init(keyPackages: keyPackages))
+            lazySender: LazySendChannel<Sender>.queued
         )
 
         //        return try .init(
@@ -256,7 +256,7 @@ extension DiMLSPrototype.Group: Archivable {
         let totalGroup: DiGroupContext.Archive
         let receivers: [ReferenceID: Receiver.Archive]
         let pendingState: PendingState.Archive
-        let lazySender: LazySendChannel<Sender, PreSender>.Archive
+        let lazySender: LazySendChannel<Sender>.Archive
     }
 
     public var archive: Archive {

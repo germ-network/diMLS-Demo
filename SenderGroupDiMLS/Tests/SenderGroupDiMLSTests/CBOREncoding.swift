@@ -107,11 +107,11 @@ extension Data {
     }
 }
 
-extension [DiMLS.ReferenceID : Bool] {
+extension [DiMLS.ReferenceID: Bool] {
     static func mock() -> Self {
         [
             .mock(): true,
-            .mock(): false
+            .mock(): false,
         ]
     }
 }
