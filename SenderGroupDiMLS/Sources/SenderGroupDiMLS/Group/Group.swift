@@ -160,7 +160,6 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
                         size: .bits256
                     ).dataRepresentation,
                 members: .init([myCredential.referenceId]),
-                removed: [:]
             ),
             receivers: [:],
             pendingState: .create(),

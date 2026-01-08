@@ -147,7 +147,6 @@ extension DiGroupState {
             archive: .init(  //use archive format
                 diGroupId: diWelcome.diGroupId,
                 members: members,
-                removed: diWelcome.removed
             )
         )
     }

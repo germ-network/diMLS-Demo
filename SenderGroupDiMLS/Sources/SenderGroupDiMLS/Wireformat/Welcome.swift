@@ -21,7 +21,6 @@ public struct DiPrototypeWelcome: Sendable {
         //welcome has a set of credentials. obligated to use the credential
         //only for members who have already joined
         public let joinedMembers: [DiMLS.ReferenceID: Bool]
-        public let removed: [DiGroupState.Removed]
         public let mlsWelcome: Data
         //with a deterministic encoding, we can sign over the previous with
         //the MLS signing key
@@ -53,7 +52,6 @@ public struct DiPrototypeWelcome: Sendable {
             wireFormat: .init(
                 diGroupId: diGroupContext.diGroupId,
                 joinedMembers: joinedMembers,
-                removed: diGroupContext.removed,
                 mlsWelcome: mlsWelcome,
                 //todo: fill in this signature
                 signature: .init()
@@ -81,7 +79,6 @@ public struct DiPrototypeWelcome: Sendable {
 extension DiGroupState.Snapshot {
     func formatForSigning(mlsWelcome: Data) -> Data {
         UInt32(diGroupId.count).wireFormat + diGroupId
-            + removed.formatForSigning
             + UInt32(mlsWelcome.count).wireFormat + mlsWelcome
     }
 }
@@ -125,14 +122,13 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
         [
             .byteString(.init(diGroupId)),
             joinedMembers.toCBOR(),
-            .array(removed.map { $0.toCBOR(options: options) }),
             .byteString(.init(mlsWelcome)),
             .byteString(.init(signature)),
         ]
     }
 
     init(intermediateCbor: [CBOR]) throws {
-        guard intermediateCbor.count == 5 else {
+        guard intermediateCbor.count == 4 else {
             throw CBORUsageError.incorrectDecodeType
         }
         guard case .byteString(let diGroupIdCBOR) = intermediateCbor[0] else {
@@ -141,64 +137,18 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
         guard case .map(let innerMap) = intermediateCbor[1] else {
             throw CBORUsageError.incorrectDecodeType
         }
-        guard case .array(let innerArray) = intermediateCbor[2] else {
+        guard case .byteString(let mlsWelcome) = intermediateCbor[2] else {
             throw CBORUsageError.incorrectDecodeType
         }
-        guard case .byteString(let mlsWelcome) = intermediateCbor[3] else {
+        guard case .byteString(let signature) = intermediateCbor[3] else {
             throw CBORUsageError.incorrectDecodeType
         }
-        guard case .byteString(let signature) = intermediateCbor[4] else {
-            throw CBORUsageError.incorrectDecodeType
-        }
-
-        let removed: [DiGroupState.Removed] =
-            try innerArray
-            .map {
-                guard case .array(let removedCbor) = $0 else {
-                    throw CBORUsageError.incorrectDecodeType
-                }
-                return try .init(intermediateCbor: removedCbor)
-            }
-
         self.init(
             diGroupId: .init(diGroupIdCBOR),
             joinedMembers: try .init(cborMap: innerMap),
-            removed: removed,
             mlsWelcome: .init(mlsWelcome),
             signature: .init(signature)
         )
-    }
-}
-
-//properties were:
-//  public let referenceId: Data
-//  public let epoch: UInt64
-extension DiGroupState.Removed: @retroactive CBOREncodable {
-    public func encode(options: SwiftCBOR.CBOROptions) -> [UInt8] {
-        toCBOR(options: options).encode()
-    }
-
-    public func toCBOR(options: CBOROptions) -> CBOR {
-        [.byteString(.init(referenceId)), .unsignedInt(epoch)]
-    }
-
-    init(intermediateCbor: [CBOR]) throws {
-        guard intermediateCbor.count == 2 else {
-            throw CBORUsageError.incorrectDecodeType
-        }
-        guard case .byteString(let referenceId) = intermediateCbor[0] else {
-            throw CBORUsageError.incorrectDecodeType
-        }
-        guard case .unsignedInt(let epoch) = intermediateCbor[1] else {
-            throw CBORUsageError.incorrectDecodeType
-        }
-        self.init(referenceId: .init(referenceId), epoch: epoch)
-    }
-
-    var formatForSigning: Data {
-        UInt32(
-            referenceId.count
-        ).wireFormat + referenceId + epoch.dataRepresentation
     }
 }
 

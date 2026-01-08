@@ -59,7 +59,6 @@ struct Test {
             return
         }
         #expect(wireFormat.diGroupId == welcome.diGroupId)
-        #expect(wireFormat.removed == welcome.removed)
         #expect(wireFormat.mlsWelcome == welcome.mlsWelcome)
         #expect(wireFormat.signature == welcome.signature)
     }
@@ -85,18 +84,8 @@ extension DiPrototypeWelcome.WireFormat {
         .init(
             diGroupId: .mock(),
             joinedMembers: .mock(),
-            removed: [.mock()],
             mlsWelcome: .mock(),
             signature: .mock()
-        )
-    }
-}
-
-extension DiGroupState.Removed {
-    static func mock() -> DiGroupState.Removed {
-        .init(
-            referenceId: .mock(),
-            epoch: .random(in: 0..<UInt64.max)
         )
     }
 }
