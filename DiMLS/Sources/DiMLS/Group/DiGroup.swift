@@ -69,11 +69,17 @@ extension DiMLS {
 }
 
 extension DiMLS.DiGroup {
+
+    
     public func encryptWithCommits(
         plaintext: Data,
         authenticating: Data,
         staplingCommit: Bool
     ) throws -> [(Credential, DiMLS.EncryptOutput)] {
+        //construct group, lazily if needed
+        
+        
+        
         throw DiMLSError.notImplemented
     }
 }

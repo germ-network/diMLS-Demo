@@ -84,6 +84,7 @@ extension DiPrototypeWelcome.WireFormat {
     static func mock() -> DiPrototypeWelcome.WireFormat {
         .init(
             diGroupId: .mock(),
+            joinedMembers: .mock(),
             removed: [.mock()],
             mlsWelcome: .mock(),
             signature: .mock()
@@ -103,5 +104,14 @@ extension DiGroupContext.Removed {
 extension Data {
     static func mock() -> Data {
         SymmetricKey(size: .bits256).dataRepresentation
+    }
+}
+
+extension [DiMLS.ReferenceID : Bool] {
+    static func mock() -> Self {
+        [
+            .mock(): true,
+            .mock(): false
+        ]
     }
 }

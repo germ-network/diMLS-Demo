@@ -18,8 +18,9 @@ public struct DiPrototypeWelcome: Sendable {
 
     public struct WireFormat: Sendable, Codable {
         public let diGroupId: Data
-        //DiGroupContext, except for the member set, which is already part of
-        //the welcome
+        //welcome has a set of credentials. obligated to use the credential
+        //only for members who have already joined
+        public let joinedMembers: [DiMLS.ReferenceID: Bool]
         public let removed: [DiGroupContext.Removed]
         public let mlsWelcome: Data
         //with a deterministic encoding, we can sign over the previous with
@@ -42,6 +43,7 @@ public struct DiPrototypeWelcome: Sendable {
 
     init(
         diGroupContext: DiGroupContext.Archive,
+        joinedMembers: [DiMLS.ReferenceID: Bool],
         mlsWelcome: Data,
         recipientInitKeyData: Data,
         recipientInfo: Data,
@@ -50,6 +52,7 @@ public struct DiPrototypeWelcome: Sendable {
         self.init(
             wireFormat: .init(
                 diGroupId: diGroupContext.diGroupId,
+                joinedMembers: joinedMembers,
                 removed: diGroupContext.removed,
                 mlsWelcome: mlsWelcome,
                 //todo: fill in this signature
@@ -121,6 +124,7 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
     public func toCBOR(options: SwiftCBOR.CBOROptions) -> SwiftCBOR.CBOR {
         [
             .byteString(.init(diGroupId)),
+            joinedMembers.toCBOR(),
             .array(removed.map { $0.toCBOR(options: options) }),
             .byteString(.init(mlsWelcome)),
             .byteString(.init(signature)),
@@ -128,19 +132,22 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
     }
 
     init(intermediateCbor: [CBOR]) throws {
-        guard intermediateCbor.count == 4 else {
+        guard intermediateCbor.count == 5 else {
             throw CBORUsageError.incorrectDecodeType
         }
         guard case .byteString(let diGroupIdCBOR) = intermediateCbor[0] else {
             throw CBORUsageError.incorrectDecodeType
         }
-        guard case .array(let innerArray) = intermediateCbor[1] else {
+        guard case .map(let innerMap) = intermediateCbor[1] else {
             throw CBORUsageError.incorrectDecodeType
         }
-        guard case .byteString(let mlsWelcome) = intermediateCbor[2] else {
+        guard case .array(let innerArray) = intermediateCbor[2] else {
             throw CBORUsageError.incorrectDecodeType
         }
-        guard case .byteString(let signature) = intermediateCbor[3] else {
+        guard case .byteString(let mlsWelcome) = intermediateCbor[3] else {
+            throw CBORUsageError.incorrectDecodeType
+        }
+        guard case .byteString(let signature) = intermediateCbor[4] else {
             throw CBORUsageError.incorrectDecodeType
         }
 
@@ -155,6 +162,7 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
 
         self.init(
             diGroupId: .init(diGroupIdCBOR),
+            joinedMembers: try .init(cborMap: innerMap),
             removed: removed,
             mlsWelcome: .init(mlsWelcome),
             signature: .init(signature)
@@ -191,5 +199,26 @@ extension DiGroupContext.Removed: @retroactive CBOREncodable {
         UInt32(
             referenceId.count
         ).wireFormat + referenceId + epoch.dataRepresentation
+    }
+}
+
+extension [DiMLS.ReferenceID: Bool]: @retroactive CBOREncodable {
+    init(cborMap: [CBOR: CBOR]) throws {
+        //a bit gross as we have to unpack types on each value
+    
+        let transformed: [(Data, Bool)] = try cborMap
+            .map { key, value in
+                guard case .byteString(let data) = key else {
+                    throw CBORUsageError.incorrectDecodeType
+                }
+                guard case .boolean(let bool) = value else {
+                    throw CBORUsageError.incorrectDecodeType
+                }
+                return (Data(data), bool)
+            }
+        
+        self = try .init(transformed, uniquingKeysWith: { _, _ in
+            throw CBORUsageError.duplicateKey
+        })
     }
 }

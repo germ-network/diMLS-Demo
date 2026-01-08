@@ -10,6 +10,7 @@ import Foundation
 enum CBORUsageError: Error {
     case incorrectDecodeType
     case unrecognizedEnum
+    case duplicateKey
 }
 
 extension CBORUsageError: LocalizedError {
@@ -17,6 +18,7 @@ extension CBORUsageError: LocalizedError {
         switch self {
         case .incorrectDecodeType: "Incorrect CBOR decode type"
         case .unrecognizedEnum: "Unrecognized enum"
+        case .duplicateKey: "Duplicate key"
         }
     }
 }
