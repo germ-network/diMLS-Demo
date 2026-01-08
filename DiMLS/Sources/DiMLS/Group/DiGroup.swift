@@ -24,7 +24,7 @@ extension DiMLS {
         //associated State
         //mutable object
 
-        var totalGroup: DiGroupContext { get }
+        var totalGroup: DiGroupState { get }
         var receivers: [ReferenceID: Receiver] { get }
         var lazySender: LazySendChannel<Sender> { get set }
 

@@ -138,7 +138,7 @@ extension ControlMessageState: Archivable {
     }
 }
 
-extension DiGroupContext {
+extension DiGroupState {
     convenience init(
         diWelcome: DiPrototypeWelcome.WireFormat,
         members: Set<DiMLS.ReferenceID>

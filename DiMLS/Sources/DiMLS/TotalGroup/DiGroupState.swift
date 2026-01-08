@@ -8,7 +8,7 @@
 import Foundation
 
 //state of the observed group, including (permanently) removed members
-public final class DiGroupContext {
+public final class DiGroupState {
     ///we can join at any time, and don't need to reconstruct adds from the group membership
     public let diGroupId: Data
     private(set) var members: Set<DiMLS.ReferenceID>
@@ -57,7 +57,7 @@ public final class DiGroupContext {
     }
 }
 
-extension DiGroupContext {
+extension DiGroupState {
     public struct Removed: Sendable, Codable, Equatable {
         public let referenceId: Data
         public let epoch: UInt64
@@ -84,7 +84,7 @@ extension DiMLS {
     }
 }
 
-extension DiGroupContext: Archivable {
+extension DiGroupState: Archivable {
     public typealias Archive = Snapshot
     public struct Snapshot: Codable, Sendable {
         public let diGroupId: Data
@@ -114,7 +114,7 @@ extension DiGroupContext: Archivable {
     }
 }
 
-extension DiGroupContext.Removed {
+extension DiGroupState.Removed {
     //lex sorting
     static func < (lhs: Self, rhs: Self) -> Bool {
         //could be an asserst

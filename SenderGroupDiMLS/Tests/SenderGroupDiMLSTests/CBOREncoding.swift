@@ -92,8 +92,8 @@ extension DiPrototypeWelcome.WireFormat {
     }
 }
 
-extension DiGroupContext.Removed {
-    static func mock() -> DiGroupContext.Removed {
+extension DiGroupState.Removed {
+    static func mock() -> DiGroupState.Removed {
         .init(
             referenceId: .mock(),
             epoch: .random(in: 0..<UInt64.max)

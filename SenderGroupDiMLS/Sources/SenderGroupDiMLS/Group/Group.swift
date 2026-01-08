@@ -18,7 +18,7 @@ extension DiMLSPrototype {
 
         //MARK: Membership
         var myCredential: C
-        public var totalGroup: DiGroupContext
+        public var totalGroup: DiGroupState
 
         //MARK: remote state
         public var receivers: [ReferenceID: Receiver]
@@ -33,7 +33,7 @@ extension DiMLSPrototype {
 
         init(
             myCredential: C,
-            totalGroup: DiGroupContext,
+            totalGroup: DiGroupState,
             receivers: [ReferenceID: Receiver],
             pendingState: PendingState,
             lazySender: LazySendChannel<Sender>
@@ -47,7 +47,7 @@ extension DiMLSPrototype {
 
         init(
             myCredential: C,
-            totalGroup: DiGroupContext,
+            totalGroup: DiGroupState,
             receivers: [ReferenceID: Receiver],
             pendingState: PendingState,
             lazySender: LazySendChannel<Sender>.Archive
@@ -253,7 +253,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 extension DiMLSPrototype.Group: Archivable {
     public struct Archive: Sendable, Codable {
         let myCredential: Data
-        let totalGroup: DiGroupContext.Archive
+        let totalGroup: DiGroupState.Archive
         let receivers: [ReferenceID: Receiver.Archive]
         let pendingState: PendingState.Archive
         let lazySender: LazySendChannel<Sender>.Archive

@@ -68,7 +68,7 @@ extension DiPrototypeCommit: Archivable {
     public typealias Archive = Self
 }
 
-extension [DiGroupContext.Removed] {
+extension [DiGroupState.Removed] {
     var formatForSigning: Data {
         UInt32(count).wireFormat + map(\.formatForSigning).joined()
     }

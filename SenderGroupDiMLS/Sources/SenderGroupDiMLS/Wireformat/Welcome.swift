@@ -21,7 +21,7 @@ public struct DiPrototypeWelcome: Sendable {
         //welcome has a set of credentials. obligated to use the credential
         //only for members who have already joined
         public let joinedMembers: [DiMLS.ReferenceID: Bool]
-        public let removed: [DiGroupContext.Removed]
+        public let removed: [DiGroupState.Removed]
         public let mlsWelcome: Data
         //with a deterministic encoding, we can sign over the previous with
         //the MLS signing key
@@ -42,7 +42,7 @@ public struct DiPrototypeWelcome: Sendable {
     }
 
     init(
-        diGroupContext: DiGroupContext.Archive,
+        diGroupContext: DiGroupState.Archive,
         joinedMembers: [DiMLS.ReferenceID: Bool],
         mlsWelcome: Data,
         recipientInitKeyData: Data,
@@ -78,7 +78,7 @@ public struct DiPrototypeWelcome: Sendable {
     }
 }
 
-extension DiGroupContext.Snapshot {
+extension DiGroupState.Snapshot {
     func formatForSigning(mlsWelcome: Data) -> Data {
         UInt32(diGroupId.count).wireFormat + diGroupId
             + removed.formatForSigning
@@ -151,7 +151,7 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
             throw CBORUsageError.incorrectDecodeType
         }
 
-        let removed: [DiGroupContext.Removed] =
+        let removed: [DiGroupState.Removed] =
             try innerArray
             .map {
                 guard case .array(let removedCbor) = $0 else {
@@ -173,7 +173,7 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
 //properties were:
 //  public let referenceId: Data
 //  public let epoch: UInt64
-extension DiGroupContext.Removed: @retroactive CBOREncodable {
+extension DiGroupState.Removed: @retroactive CBOREncodable {
     public func encode(options: SwiftCBOR.CBOROptions) -> [UInt8] {
         toCBOR(options: options).encode()
     }
