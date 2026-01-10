@@ -20,7 +20,8 @@ public struct DiPrototypeWelcome: Sendable {
         public let diGroupId: Data
         //welcome has a set of credentials. obligated to use the credential
         //only for members who have already joined
-        public let joinedMembers: [DiMLS.ReferenceID: Bool]
+        //what epoch of their send group corresponds to the Credential
+        public let joinedMembers: [DiMLS.ReferenceID: UInt64]
         public let mlsWelcome: Data
         //with a deterministic encoding, we can sign over the previous with
         //the MLS signing key
@@ -41,8 +42,8 @@ public struct DiPrototypeWelcome: Sendable {
     }
 
     init(
-        diGroupContext: DiGroupState.Archive,
-        joinedMembers: [DiMLS.ReferenceID: Bool],
+        diGroupId: Data,
+        joinedMembers: [DiMLS.ReferenceID: UInt64],
         mlsWelcome: Data,
         recipientInitKeyData: Data,
         recipientInfo: Data,
@@ -50,7 +51,7 @@ public struct DiPrototypeWelcome: Sendable {
     ) {
         self.init(
             wireFormat: .init(
-                diGroupId: diGroupContext.diGroupId,
+                diGroupId: diGroupId,
                 joinedMembers: joinedMembers,
                 mlsWelcome: mlsWelcome,
                 //todo: fill in this signature
@@ -73,13 +74,6 @@ public struct DiPrototypeWelcome: Sendable {
                 keyData: recipientInitKeyData,
                 authenticating: .init()
             ).encode(options: .init()))
-    }
-}
-
-extension DiGroupState.Snapshot {
-    func formatForSigning(mlsWelcome: Data) -> Data {
-        UInt32(diGroupId.count).wireFormat + diGroupId
-            + UInt32(mlsWelcome.count).wireFormat + mlsWelcome
     }
 }
 
@@ -152,20 +146,20 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
     }
 }
 
-extension [DiMLS.ReferenceID: Bool]: @retroactive CBOREncodable {
+extension [DiMLS.ReferenceID: UInt64]: @retroactive CBOREncodable {
     init(cborMap: [CBOR: CBOR]) throws {
         //a bit gross as we have to unpack types on each value
 
-        let transformed: [(Data, Bool)] =
+        let transformed: [(Data, UInt64)] =
             try cborMap
             .map { key, value in
                 guard case .byteString(let data) = key else {
                     throw CBORUsageError.incorrectDecodeType
                 }
-                guard case .boolean(let bool) = value else {
+                guard case .unsignedInt(let uInt) = value else {
                     throw CBORUsageError.incorrectDecodeType
                 }
-                return (Data(data), bool)
+                return (Data(data), uInt)
             }
 
         self = try .init(
@@ -174,4 +168,8 @@ extension [DiMLS.ReferenceID: Bool]: @retroactive CBOREncodable {
                 throw CBORUsageError.duplicateKey
             })
     }
+}
+
+extension UInt64?: @retroactive CBOREncodable {
+
 }

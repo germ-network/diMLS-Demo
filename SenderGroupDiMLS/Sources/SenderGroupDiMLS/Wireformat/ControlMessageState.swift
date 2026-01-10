@@ -141,9 +141,9 @@ extension ControlMessageState: Archivable {
 extension DiGroupState {
     convenience init(
         diWelcome: DiPrototypeWelcome.WireFormat,
-        members: Set<DiMLS.ReferenceID>
-    ) {
-        self.init(
+        members: [DiMLS.ReferenceID: DiGroupState.Membership.Archive]
+    ) throws {
+        try self.init(
             archive: .init(  //use archive format
                 diGroupId: diWelcome.diGroupId,
                 members: members,

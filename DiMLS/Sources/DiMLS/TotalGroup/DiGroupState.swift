@@ -8,40 +8,49 @@
 import Foundation
 
 //state of the observed group, including (permanently) removed members
-public final class DiGroupState {
+public final class DiGroupState<Credential: DiMLSCredential> {
     ///we can join at any time, and don't need to reconstruct adds from the group membership
     public let diGroupId: Data
-    private(set) var members: Set<DiMLS.ReferenceID>
-    ///we do need to remember the removes, and send them to new joiners
+
+    private(set) var members: [DiMLS.ReferenceID: Membership]
 
     public var count: Int { members.count }
 
-    public init(
+    private init(
         diGroupId: Data,
-        members: Set<DiMLS.ReferenceID>,
+        members: [DiMLS.ReferenceID: Membership],
     ) {
         self.diGroupId = diGroupId
         self.members = members
     }
 
-    public convenience init(archive: Archive) {
+    public convenience init(archive: Archive) throws {
         self.init(
             diGroupId: archive.diGroupId,
-            members: archive.members,
-
+            members: try archive.members.mapValues { try .init(archive: $0) },
         )
     }
 
     public func canAdd(_ member: DiMLS.ReferenceID) -> Bool {
-        !members.contains(member)
+        !members.keys.contains(member)
     }
 
+    //    public func added(member: DiMLS.ReferenceID) throws {
+    //        guard canAdd(member) else {
+    //            throw DiMLSError.disallowed
+    //        }
+    //        members.insert(member)
+    //    }
 
-    public func added(member: DiMLS.ReferenceID) throws {
-        guard canAdd(member) else {
-            throw DiMLSError.disallowed
+    var membershipForSenderCreation: [DiMLS.ReferenceID: DiMLS.Participant<Credential>] {
+        members.mapValues { membership in
+            let credential = membership.epochs.last?.credential
+            if let credential {
+                return .credential(credential)
+            } else {
+                return .referenceId(membership.referenceId)
+            }
         }
-        members.insert(member)
     }
 }
 
@@ -53,15 +62,14 @@ extension DiMLS {
 }
 
 extension DiGroupState: Archivable {
-    public typealias Archive = Snapshot
-    public struct Snapshot: Codable, Sendable {
+    public struct Archive: Codable, Sendable {
         public let diGroupId: Data
-        public let members: Set<DiMLS.ReferenceID>
+        public let members: [DiMLS.ReferenceID: Membership.Archive]
         //array makes it easier to encode stably over the wire
 
         public init(
             diGroupId: Data,
-            members: Set<DiMLS.ReferenceID>,
+            members: [DiMLS.ReferenceID: Membership.Archive]
         ) {
             self.diGroupId = diGroupId
             self.members = members
@@ -71,7 +79,96 @@ extension DiGroupState: Archivable {
     public var archive: Archive {
         .init(
             diGroupId: diGroupId,
-            members: members,
+            members: members.mapValues(\.archive),
+        )
+    }
+}
+
+extension DiGroupState {
+    public struct Membership {
+        let referenceId: DiMLS.ReferenceID
+        //can prune, but should never prune to empty as
+        //empty indicates invited
+        var epochs: [Epoch]  //should be in increasing epoch order
+
+        init(referenceId: DiMLS.ReferenceID, epochs: [Epoch]) {
+            self.referenceId = referenceId
+            self.epochs = epochs
+        }
+
+        public struct Epoch: Archivable {
+            let epoch: UInt64
+            let credential: Credential
+
+            init(epoch: UInt64, credential: Credential) {
+                self.epoch = epoch
+                self.credential = credential
+            }
+
+            public init(archive: Archive) throws {
+                self.init(
+                    epoch: archive.epoch,
+                    credential: try .init(encoded: archive.credential)
+                )
+            }
+
+            public struct Archive: Codable, Sendable {
+                let epoch: UInt64
+                let credential: Data
+
+                public init(epoch: UInt64, credential: Data) {
+                    self.epoch = epoch
+                    self.credential = credential
+                }
+            }
+
+            var archive: Archive {
+                .init(epoch: epoch, credential: credential.encoded)
+            }
+        }
+    }
+}
+
+extension DiGroupState.Membership: Archivable {
+    public struct Archive: Codable, Sendable {
+        let referenceId: DiMLS.ReferenceID
+        let epochs: [Epoch.Archive]
+
+        public init(referenceId: DiMLS.ReferenceID, epochs: [Epoch.Archive]) {
+            self.referenceId = referenceId
+            self.epochs = epochs
+        }
+
+        public static func create(referenceId: DiMLS.ReferenceID) -> Self {
+            .init(referenceId: referenceId, epochs: [])
+        }
+
+        public static func create(
+            referenceId: DiMLS.ReferenceID,
+            credential: Data,
+            epoch: UInt64
+        ) -> Self {
+            .init(
+                referenceId: referenceId,
+                epochs: [
+                    .init(
+                        epoch: epoch,
+                        credential: credential
+                    )
+                ]
+            )
+        }
+    }
+
+    public init(archive: Archive) throws {
+        referenceId = archive.referenceId
+        epochs = try archive.epochs.map { try .init(archive: $0) }
+    }
+
+    var archive: Archive {
+        .init(
+            referenceId: referenceId,
+            epochs: epochs.map(\.archive)
         )
     }
 }

@@ -18,7 +18,7 @@ extension DiMLSPrototype {
 
         //MARK: Membership
         var myCredential: C
-        public var totalGroup: DiGroupState
+        public var totalGroup: DiGroupState<C>
 
         //MARK: remote state
         public var receivers: [ReferenceID: Receiver]
@@ -33,7 +33,7 @@ extension DiMLSPrototype {
 
         init(
             myCredential: C,
-            totalGroup: DiGroupState,
+            totalGroup: DiGroupState<C>,
             receivers: [ReferenceID: Receiver],
             pendingState: PendingState,
             lazySender: LazySendChannel<Sender>
@@ -47,7 +47,7 @@ extension DiMLSPrototype {
 
         init(
             myCredential: C,
-            totalGroup: DiGroupState,
+            totalGroup: DiGroupState<C>,
             receivers: [ReferenceID: Receiver],
             pendingState: PendingState,
             lazySender: LazySendChannel<Sender>.Archive
@@ -152,23 +152,28 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
         diGroupId: Data?,
         myCredential: C
     ) throws -> Self {
-        try .init(
+        let (archive, welcome, epoch) = try M.SenderGroup
+            .create(myCredential: myCredential.encoded, adding: [])
+
+        return try .init(
             myCredential: myCredential,
             totalGroup: .init(
-                diGroupId: diGroupId
-                    ?? SymmetricKey(
-                        size: .bits256
-                    ).dataRepresentation,
-                members: .init([myCredential.referenceId]),
+                archive: .init(
+                    diGroupId: diGroupId
+                        ?? SymmetricKey(
+                            size: .bits256
+                        ).dataRepresentation,
+                    members: [
+                        myCredential.referenceId: .init(
+                            referenceId: myCredential.referenceId,
+                            epochs: [.init(epoch: epoch, credential: myCredential.encoded)]
+                        )
+                    ]
+                )
             ),
             receivers: [:],
             pendingState: .create(),
-            lazySender: .ready(
-                .init(
-                    mlsGroup: try M.SenderGroup
-                        .create(myCredential: myCredential.encoded, adding: []).0
-                )
-            )
+            lazySender: .ready(.init(mlsGroup: archive))
         )
     }
 
@@ -182,14 +187,42 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
         let senderCredential = try C(encoded: sender)
 
+        var members = [DiMLS.ReferenceID: DiGroupState<C>.Membership.Archive]()
+
+        let joinedMembers = receivedGroup.diWelcome.joinedMembers
+
+        guard let senderEpoch = joinedMembers[senderCredential.referenceId] else {
+            throw SenderGroupError.generic("sender should be confirmed")
+        }
+
+        members[senderCredential.referenceId] =
+            .create(
+                referenceId: senderCredential.referenceId,
+                credential: senderCredential.encoded,
+                epoch: senderEpoch
+            )
+
+        for recipient in recipients {
+            let credential = try C(encoded: recipient)
+            assert(members[credential.referenceId] == nil)
+            if let epoch = joinedMembers[credential.referenceId] {
+                members[credential.referenceId] =
+                    .create(
+                        referenceId: credential.referenceId,
+                        credential: credential.encoded,
+                        epoch: epoch
+                    )
+            } else {
+                members[senderCredential.referenceId] =
+                    .create(referenceId: credential.referenceId)
+            }
+        }
+
         return .init(
             myCredential: try .init(encoded: myCredential),
-            totalGroup: .init(
+            totalGroup: try .init(
                 diWelcome: receivedGroup.diWelcome,
-                members: .init(
-                    receivedGroup.groupArchive
-                        .recipients + [receivedGroup.groupArchive.sender]
-                )
+                members: members
             ),
             receivers: [
                 senderCredential.referenceId: try .init(
@@ -252,7 +285,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 extension DiMLSPrototype.Group: Archivable {
     public struct Archive: Sendable, Codable {
         let myCredential: Data
-        let totalGroup: DiGroupState.Archive
+        let totalGroup: DiGroupState<C>.Archive
         let receivers: [ReferenceID: Receiver.Archive]
         let pendingState: PendingState.Archive
         let lazySender: LazySendChannel<Sender>.Archive

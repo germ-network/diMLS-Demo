@@ -96,11 +96,11 @@ extension Data {
     }
 }
 
-extension [DiMLS.ReferenceID: Bool] {
+extension [DiMLS.ReferenceID: UInt64] {
     static func mock() -> Self {
         [
-            .mock(): true,
-            .mock(): false,
+            .mock(): .random(in: .min...UInt64.max),
+            .mock(): .random(in: .min...UInt64.max),
         ]
     }
 }

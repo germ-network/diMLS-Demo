@@ -24,7 +24,7 @@ extension DiMLS {
         //associated State
         //mutable object
 
-        var totalGroup: DiGroupState { get }
+        var totalGroup: DiGroupState<Credential> { get }
         var receivers: [ReferenceID: Receiver] { get }
         var lazySender: LazySendChannel<Sender> { get set }
 
@@ -74,8 +74,8 @@ extension DiMLS.DiGroup {
     ) async throws -> Data
 
     public func setupChannel(
-        credentialFetcher: CredentialKeyPackageFetcher,
-        referenceIdFetcher: ReferenceIdKeyPackageFetcher
+        credentialFetcher: @escaping CredentialKeyPackageFetcher,
+        referenceIdFetcher: @escaping ReferenceIdKeyPackageFetcher
     ) async throws {
         guard case .queued = lazySender else {
             if case .creating(let task) = lazySender {
@@ -83,7 +83,24 @@ extension DiMLS.DiGroup {
             }
             return
         }
+        let task = Task {
+            try await createSendGroup(
+                credentialFetcher: credentialFetcher,
+                referenceIdFetcher: referenceIdFetcher
+            )
+        }
+        lazySender = .creating(task)
+        try await task
+    }
 
+    private func createSendGroup(
+        credentialFetcher: CredentialKeyPackageFetcher,
+        referenceIdFetcher: ReferenceIdKeyPackageFetcher
+    ) async throws -> Sender.Archive {
+        //capture a snapshot of what the group needs
+        let members = totalGroup.membershipForSenderCreation
+
+        throw DiMLSError.notImplemented
     }
 
     public func encryptWithCommits(
@@ -145,7 +162,7 @@ extension DiMLS.DiGroup {
 
     private func newMember(welcome: WelcomeOutput) throws {
         let senderReferenceId = try welcome.senderReferenceId
-        assert(!totalGroup.members.contains(senderReferenceId))
+        assert(!totalGroup.members.keys.contains(senderReferenceId))
 
         guard totalGroup.canAdd(try welcome.senderReferenceId) == nil else {
             throw DiMLSError.duplicateSendGroup

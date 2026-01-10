@@ -75,7 +75,7 @@ public protocol SenderGroupInterface {
     static func create(
         myCredential: Data,
         adding: [Data]
-    ) throws -> (Archive, Data?, UInt64)
+    ) throws -> (Archive, welcome: Data?, epoch: UInt64)
 
     // application messages only
     func encrypt(
@@ -101,7 +101,7 @@ public protocol ReceiveGroupInterface {
     static func createBundleFrom(receivedGroup: Archive) throws -> (
         myCredential: Data,
         sender: Data,
-        recipients: Set<DiMLS.ReferenceID>
+        recipients: Set<Data>  //encoded credential
     )
 }
 

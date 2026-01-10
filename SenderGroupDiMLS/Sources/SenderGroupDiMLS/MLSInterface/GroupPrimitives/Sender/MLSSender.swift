@@ -18,7 +18,7 @@ public final class SendGroupMLSSender {
     public static func create(
         myCredential: Data,
         adding: [Data]
-    ) throws -> (Archive, Data?, UInt64) {
+    ) throws -> (Archive, welcome: Data?, epoch: UInt64) {
         let remoteMembers =
             try adding
             .map {

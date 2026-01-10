@@ -21,7 +21,8 @@ public protocol PreSendChannel: Archivable {
 public enum LazySendChannel<R: SendChannel> {
     case ready(R)
     case queued
-    case creating(Task<Void, Error>)  //serves as a mutex on snapshot of Q state
+    //serves as a mutex on snapshot of Q state
+    case creating(Task<R.Archive, Error>)
 
     public init(archive: Archive) throws {
         switch archive {
