@@ -26,7 +26,7 @@ extension DiMLSPrototype {
         //Consider: do we retain remote state for members not in (removed) from
         //total group?
 
-        private var pendingState: PendingState
+        public var pendingState: DiMLS.PendingState<C>
 
         //Sending Group
         public var lazySender: LazySendChannel<Sender>
@@ -35,7 +35,7 @@ extension DiMLSPrototype {
             myCredential: C,
             totalGroup: DiGroupState<C>,
             receivers: [ReferenceID: Receiver],
-            pendingState: PendingState,
+            pendingState: DiMLS.PendingState<C>,
             lazySender: LazySendChannel<Sender>
         ) {
             self.myCredential = myCredential
@@ -49,7 +49,7 @@ extension DiMLSPrototype {
             myCredential: C,
             totalGroup: DiGroupState<C>,
             receivers: [ReferenceID: Receiver],
-            pendingState: PendingState,
+            pendingState: DiMLS.PendingState<C>,
             lazySender: LazySendChannel<Sender>.Archive
         ) throws {
             self.myCredential = myCredential
@@ -287,7 +287,7 @@ extension DiMLSPrototype.Group: Archivable {
         let myCredential: Data
         let totalGroup: DiGroupState<C>.Archive
         let receivers: [ReferenceID: Receiver.Archive]
-        let pendingState: PendingState.Archive
+        let pendingState: DiMLS.PendingState<C>.Archive
         let lazySender: LazySendChannel<Sender>.Archive
     }
 
@@ -330,25 +330,6 @@ extension DiMLSPrototype.Group {
     //
     //        return try commit(input: input)
     //    }
-
-    private func prepareCommit() throws -> CommitInput {
-        var result = CommitInput()
-        //first follow remote ops
-        //TODO
-
-        //then perform own actions if not redundant
-        for action in pendingState.pendingLocalOps {
-            result.proposals.insert(action.value)
-        }
-
-        //inject causal dependency if needed
-        //TODO
-
-        //broadcast new keys if necessary
-        //TODO
-
-        return result
-    }
 
     //    private func commit(input: CommitInput) throws -> CommitEffect {
     //        var newRemotes: [DiMLS.CredentialedKeyPackage<C>] = []

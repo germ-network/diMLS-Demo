@@ -111,62 +111,6 @@ extension DiMLSPrototype.Group {
             )
         }
     }
-
-    struct EncryptOutput {
-        let privateMessage: DiMLS.PrivateMessage<C>
-        //application messages always follow a commit. let the application
-        let commitEffect: CommitEffect?
-    }
-
-    //describe what was done but not the output
-    //have separate API to get unack'd
-    struct CommitEffect {
-        let didIntroduceNewPubKey: Bool
-        let localOps: [DiMLSOperations<C>]
-        //need to annotate the causal dependencies as well
-        let followOps: [DiMLSOperations<C>]
-        let dependencies: [ReferenceID: UInt64]
-    }
-
-    struct CommitInput {
-        var proposals: Set<DiMLSOperations<C>>
-
-        //psk's
-        struct Dependency {
-            let pskSource: ReferenceID
-            let epoch: EpochID
-        }
-        var dependencies: [Dependency]
-
-        var newSenderLeafNode: Bool
-
-        init() {
-            proposals = []
-            dependencies = []
-            newSenderLeafNode = false
-        }
-
-        private init(
-            proposals: [DiMLSOperations<C>],
-            dependencies: [Dependency],
-            newSenderLeafNode: Bool
-        ) {
-            self.proposals = .init(proposals)
-            self.dependencies = dependencies
-            self.newSenderLeafNode = newSenderLeafNode
-        }
-
-        var basicInput: BasicMLSCommitInput {
-            get throws {
-                .init(
-                    proposals: .init(proposals.map(\.basicOperation)),
-                    //todo - need to get the actual bytes
-                    dependencies: [],
-                    newSenderLeafNode: newSenderLeafNode
-                )
-            }
-        }
-    }
 }
 
 extension DiMLSPrototype.Group.RemoteState: Archivable {

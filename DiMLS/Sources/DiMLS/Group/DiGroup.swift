@@ -26,6 +26,7 @@ extension DiMLS {
 
         var totalGroup: DiGroupState<Credential> { get }
         var receivers: [ReferenceID: Receiver] { get }
+        var pendingState: PendingState<Credential> { get }
         var lazySender: LazySendChannel<Sender> { get set }
 
         func stageAdd(member: DiMLS.CredentialedKeyPackage<Credential>) throws
@@ -110,7 +111,39 @@ extension DiMLS.DiGroup {
     ) throws -> [(Credential, DiMLS.EncryptOutput)] {
         let sendGroup = try lazySender.readyChannel
 
+        //commit if necessary
+        let commitEffect = try commitIfNecessary()
+
         throw DiMLSError.notImplemented
+    }
+
+    private func commitIfNecessary() throws -> DiMLS.CommitEffect<Credential>? {
+        guard pendingState.commitNeeded else {
+            return nil
+        }
+
+        let input = try prepareCommit()
+
+        throw DiMLSError.notImplemented
+    }
+
+    private func prepareCommit() throws -> DiMLS.CommitInput<Credential> {
+        var result = DiMLS.CommitInput<Credential>()
+        //first follow remote ops
+        //TODO
+
+        //then perform own actions if not redundant
+        for action in pendingState.pendingLocalOps {
+            result.proposals.insert(action.value)
+        }
+
+        //inject causal dependency if needed
+        //TODO
+
+        //broadcast new keys if necessary
+        //TODO
+
+        return result
     }
 }
 
