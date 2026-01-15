@@ -41,30 +41,27 @@ public enum DiMLS {
     }
 
     public struct EncryptOutput: Sendable {
-        //may have a commit stapled if requested
+        //Implementation may choose to staple the commit and/or
+        //encrypt headers
         public let privateMessage: Data
         //if not stapled let the caller judge if it wants resend the commit
         public let epoch: UInt64
-        //may be a welcome, may be included in the above if requested
-        public let latestCommit: Data
         public let additionalCommits: [EpochCommit]
 
         public init(
             privateMessage: Data,
             epoch: UInt64,
-            latestCommit: Data,
             additionalCommits: [EpochCommit]
         ) {
             self.privateMessage = privateMessage
             self.epoch = epoch
-            self.latestCommit = latestCommit
             self.additionalCommits = additionalCommits
         }
     }
 
     public struct EpochCommit: Sendable, Codable {
         let epoch: UInt64
-        let commit: Data
+        public let commit: Data
     }
 
     //in theory, C should be contained in and extractable from the keyPackage,

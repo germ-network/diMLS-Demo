@@ -16,17 +16,21 @@ public protocol SendChannel {
     associatedtype Commit
     associatedtype Welcome
 
-    var currentEpoch: UInt64 { get }
+    func currentEpoch() -> UInt64
+
+    init(archive: Archive, identityProvider: IdentityProvider) throws
+
+    var archive: Archive { get throws }
 
     func commit(input: DiMLS.CommitInput<Credential>) throws -> (
         commitMessage: Commit,
         welcomes: [Welcome]
     )
-
-    init(archive: Archive, identityProvider: IdentityProvider) throws
-
-    var archive: Archive { get throws }
-    func encrypt(plaintext: Data, authenticating: Data) throws -> Data
+    //packaging the encrypted app message with metadata can all be done
+    //in the send channel
+    func encrypt(plaintext: Data, authenticating: Data) throws -> [(
+        Credential, DiMLS.EncryptOutput
+    )]
 }
 
 public protocol PreSendChannel: Archivable {

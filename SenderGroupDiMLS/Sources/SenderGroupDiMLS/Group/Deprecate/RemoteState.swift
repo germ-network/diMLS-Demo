@@ -173,7 +173,6 @@ extension DiMLSPrototype.Group.RemoteState: RemoteStateInterface {
         return .init(
             privateMessage: headerEncrypted,
             epoch: epoch,
-            latestCommit: headerEncryptedControl,
             additionalCommits: inFlightCommits.previous
         )
     }

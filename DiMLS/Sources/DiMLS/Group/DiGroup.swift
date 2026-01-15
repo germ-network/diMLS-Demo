@@ -119,7 +119,10 @@ extension DiMLS.DiGroup {
         //commit if necessary
         let commitEffect = try commitIfNecessary(sender: sender)
 
-        throw DiMLSError.notImplemented
+        return try sender.encrypt(
+            plaintext: plaintext,
+            authenticating: authenticating
+        )
     }
 
     private func commitIfNecessary(

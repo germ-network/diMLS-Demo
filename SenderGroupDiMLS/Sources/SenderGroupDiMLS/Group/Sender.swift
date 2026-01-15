@@ -16,18 +16,18 @@ extension DiMLSPrototype.Group {
         //members map to (not assumed it's head of the bundle in TotalGroup)
         //this becomes the joinedMembers parameter of the Welcome
         var correspondingRecipientEpoch: [DiMLS.ReferenceID: UInt64]
-        var inFlight: [DiMLS.ReferenceID: InFlight]
+        var inFlightMap: [DiMLS.ReferenceID: InFlight]
 
         private init(
             mlsGroup: M.SenderGroup,
             identityProvider: DiGroupState<C>.PrototypeSenderView,
             correspondingRecipientEpoch: [DiMLS.ReferenceID: UInt64],
-            inFlight: [DiMLS.ReferenceID: InFlight]
+            inFlightMap: [DiMLS.ReferenceID: InFlight]
         ) {
             self.mlsGroup = mlsGroup
             self.identityProvider = identityProvider
             self.correspondingRecipientEpoch = correspondingRecipientEpoch
-            self.inFlight = inFlight
+            self.inFlightMap = inFlightMap
         }
 
         //        private init(mlsGroup: M.SenderGroup) {
@@ -41,7 +41,7 @@ extension DiMLSPrototype.Group {
             self.mlsGroup = try .init(archive: archive.mlsGroup)
             self.identityProvider = identityProvider
             self.correspondingRecipientEpoch = archive.correspondingRecipientEpoch
-            self.inFlight = try archive.inFlight
+            self.inFlightMap = try archive.inFlight
                 .mapValues { try .init(archive: $0) }
         }
 
@@ -145,12 +145,35 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         return (commit, welcomes)
     }
 
-    public var currentEpoch: UInt64 {
+    public func currentEpoch() -> UInt64 {
         mlsGroup.currentEpoch()
     }
 
-    public func encrypt(plaintext: Data, authenticating: Data) throws -> Data {
-        try mlsGroup.encrypt(plaintext: plaintext, authenticating: authenticating)
+    public func encrypt(plaintext: Data, authenticating: Data) throws -> [(
+        Credential, DiMLS.EncryptOutput
+    )] {
+        let privateMessage =
+            try mlsGroup
+            .encrypt(plaintext: plaintext, authenticating: authenticating)
+        let epoch = currentEpoch()
+
+        return try mlsGroup.recipients()
+            .map { try Credential(encoded: $0) }
+            .map {
+                let inFlight =
+                    inFlightMap[$0.referenceId]?
+                    .previous ?? []
+
+                return (
+                    $0,
+                    .init(
+                        privateMessage: privateMessage,  //todo: staple and header encrypt
+                        epoch: epoch,
+                        additionalCommits: inFlight
+                    )
+                )
+            }
+
     }
 
     public struct Archive: Sendable, Codable {
@@ -172,7 +195,7 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
             try .init(
                 mlsGroup: mlsGroup.archive,
                 correspondingRecipientEpoch: correspondingRecipientEpoch,
-                inFlight: inFlight.mapValues(\.archive)
+                inFlight: inFlightMap.mapValues(\.archive)
             )
         }
     }
