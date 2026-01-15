@@ -95,7 +95,7 @@ extension DiMLSPrototype: DiMLS.Client {
         }
         //how to handle the commit?
 
-        let (_keyPackageId, groupArchive) =
+        let (_keyPackageId, groupArchive, epoch) =
             try mainInvitation
             .process(
                 mlsWelcome: diWelcome.mlsWelcome,
@@ -108,6 +108,7 @@ extension DiMLSPrototype: DiMLS.Client {
             .init(
                 diWelcome: diWelcome,
                 groupArchive: groupArchive,
+                welcomeEpoch: epoch,
                 appPrivateMessage: appMessage
             )
         )

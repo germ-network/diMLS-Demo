@@ -208,15 +208,11 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
         let joinedMembers = receivedGroup.diWelcome.joinedMembers
 
-        guard let senderEpoch = joinedMembers[senderCredential.referenceId] else {
-            throw SenderGroupError.generic("sender should be confirmed")
-        }
-
         members[senderCredential.referenceId] =
             .create(
                 referenceId: senderCredential.referenceId,
                 credential: senderCredential.encoded,
-                epoch: senderEpoch
+                epoch: receivedGroup.welcomeEpoch
             )
 
         for recipient in recipients {

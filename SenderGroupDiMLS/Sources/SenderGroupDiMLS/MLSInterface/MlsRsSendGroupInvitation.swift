@@ -115,24 +115,25 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
     ) throws -> (
         DiMLS.KeyPackageId,
         MlsRsReceiveGroup.Archive,
+        DiMLS.EpochID
     ) {
         if let keyPackageId {
-            let (groupArchive, sender, recipients) = try joinGroup(
+            let (groupArchive, epoch) = try joinGroup(
                 welcome: welcome,
                 keyPackageId: keyPackageId,
                 privateKeyPackage: try privateKeyPackages[keyPackageId].tryUnwrap
             )
 
-            return (keyPackageId, groupArchive)
+            return (keyPackageId, groupArchive, epoch)
         } else {
             for (key, value) in privateKeyPackages {
                 do {
-                    let (groupArchive, sender, recipients) = try joinGroup(
+                    let (groupArchive, epoch) = try joinGroup(
                         welcome: welcome,
                         keyPackageId: key,
                         privateKeyPackage: value
                     )
-                    return (key, groupArchive)
+                    return (key, groupArchive, epoch)
                 } catch {
                     Self.logger.notice(
                         "Skipped joining group because \(error.localizedDescription)")
@@ -145,11 +146,10 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
     private func joinGroup(
         welcome: Data,
         keyPackageId: DiMLS.KeyPackageId,
-        privateKeyPackage: PrivateKeyPackage
+        privateKeyPackage: PrivateKeyPackage,
     ) throws -> (
         MlsRsReceiveGroup.Archive,
-        DiMLS.ReferenceID,
-        Set<DiMLS.ReferenceID>
+        DiMLS.EpochID
     ) {
         let client = try MLSClientWrapper(
             archive: clientArchive,
@@ -186,7 +186,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
             sender: sender,
         )
 
-        return (archive, archive.sender, archive.recipients)
+        return (archive, group.currentEpoch())
     }
 
     struct PrivateKeyPackage: Codable {

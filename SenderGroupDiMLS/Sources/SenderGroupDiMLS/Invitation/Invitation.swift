@@ -79,7 +79,7 @@ extension SenderInvitation: DiMLS.DiInvitation {
     public func process(
         mlsWelcome: Data,
         keyPackageId: DiMLS.KeyPackageId?
-    ) throws -> (DiMLS.KeyPackageId, M.ReceiveGroup.Archive) {
+    ) throws -> (DiMLS.KeyPackageId, M.ReceiveGroup.Archive, DiMLS.EpochID) {
         try mlsInvitation
             .process(welcome: mlsWelcome, keyPackageId: nil)
     }

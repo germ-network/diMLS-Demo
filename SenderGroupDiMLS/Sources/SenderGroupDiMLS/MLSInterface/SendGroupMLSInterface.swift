@@ -63,6 +63,7 @@ public protocol SendGroupInvitation: Archivable {
     ) throws -> (
         DiMLS.KeyPackageId,
         ReceiveGroup.Archive,
+        DiMLS.EpochID
     )
 }
 
