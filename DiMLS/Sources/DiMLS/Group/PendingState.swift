@@ -59,7 +59,7 @@ extension DiMLS {
             }
         }
 
-        var commitNeeded: Bool {
+        public var commitNeeded: Bool {
             applicationRequestsNewKeyDistribution || !pendingLocalOps.isEmpty
                 || !pendingFollowOps.isEmpty
         }

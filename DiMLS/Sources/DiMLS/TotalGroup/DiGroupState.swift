@@ -12,7 +12,7 @@ public final class DiGroupState<Credential: DiMLSCredential> {
     ///we can join at any time, and don't need to reconstruct adds from the group membership
     public let diGroupId: Data
 
-    private(set) var members: [DiMLS.ReferenceID: Membership]
+    public private(set) var members: [DiMLS.ReferenceID: Membership]
 
     public var count: Int { members.count }
 
@@ -33,6 +33,14 @@ public final class DiGroupState<Credential: DiMLSCredential> {
 
     public func canAdd(_ member: DiMLS.ReferenceID) -> Bool {
         !members.keys.contains(member)
+    }
+
+    public func add(member: Credential) throws {
+        guard canAdd(member.referenceId) else {
+            throw DiMLSError.duplicateMember
+        }
+        assert(members[member.referenceId] == nil)
+        members[member.referenceId] = .new(credential: member)
     }
 
     //    public func added(member: DiMLS.ReferenceID) throws {
@@ -89,7 +97,14 @@ extension DiGroupState {
         let referenceId: DiMLS.ReferenceID
         //can prune, but should never prune to empty as
         //empty indicates invited
-        var epochs: [Epoch]  //should be in increasing epoch order
+        public private(set) var epochs: [Epoch]  //should be in increasing epoch order
+
+        static func new(credential: Credential) -> Self {
+            .init(
+                referenceId: credential.referenceId,
+                epochs: []
+            )
+        }
 
         init(referenceId: DiMLS.ReferenceID, epochs: [Epoch]) {
             self.referenceId = referenceId
@@ -98,7 +113,7 @@ extension DiGroupState {
 
         public struct Epoch: Archivable {
             let epoch: UInt64
-            let credential: Credential
+            public let credential: Credential
 
             init(epoch: UInt64, credential: Credential) {
                 self.epoch = epoch

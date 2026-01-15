@@ -14,6 +14,7 @@ enum DiMLSError: Error {
     case notImplemented
     case disallowed
     case sendGroupNotReady
+    case duplicateMember
 }
 
 extension DiMLSError: LocalizedError {
@@ -25,6 +26,7 @@ extension DiMLSError: LocalizedError {
         case .notImplemented: "Not implemented"
         case .disallowed: "Disallowed"
         case .sendGroupNotReady: "Send group not ready"
+        case .duplicateMember: "Duplicate memeber"
         }
     }
 }

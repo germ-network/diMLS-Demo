@@ -14,7 +14,7 @@ extension DiMLS {
 
         //State Types
         associatedtype Receiver: ReceiveChannel
-        associatedtype Sender: SendChannel
+        associatedtype Sender: SendChannel where Sender.Credential == Credential
 
         associatedtype WelcomeOutput: WelcomeOutputInterface
 
@@ -25,11 +25,16 @@ extension DiMLS {
         //mutable object
 
         var totalGroup: DiGroupState<Credential> { get }
-        var receivers: [ReferenceID: Receiver] { get }
+        var receivers: [ReferenceID: Receiver] { get set }
         var pendingState: PendingState<Credential> { get }
         var lazySender: LazySendChannel<Sender> { get set }
 
         func stageAdd(member: DiMLS.CredentialedKeyPackage<Credential>) throws
+
+        //the prototype can't do all operations in a single commit
+        //(add + dependency), so we let the implementation modify the pending
+        //state to pop off the actions it can make progress on
+        func prepareCommit() throws -> DiMLS.CommitInput<Credential>
         func received(welcome: WelcomeOutput) throws
 
         //Deprecate:
@@ -109,41 +114,102 @@ extension DiMLS.DiGroup {
         authenticating: Data,
         staplingCommit: Bool
     ) throws -> [(Credential, DiMLS.EncryptOutput)] {
-        let sendGroup = try lazySender.readyChannel
+        let sender = try lazySender.readyChannel
 
         //commit if necessary
-        let commitEffect = try commitIfNecessary()
+        let commitEffect = try commitIfNecessary(sender: sender)
 
         throw DiMLSError.notImplemented
     }
 
-    private func commitIfNecessary() throws -> DiMLS.CommitEffect<Credential>? {
+    private func commitIfNecessary(
+        sender: Sender
+    ) throws -> DiMLS.CommitEffect<Credential>? {
         guard pendingState.commitNeeded else {
             return nil
         }
 
         let input = try prepareCommit()
 
+        return try commit(input: input, sender: sender)
+
         throw DiMLSError.notImplemented
     }
 
-    private func prepareCommit() throws -> DiMLS.CommitInput<Credential> {
-        var result = DiMLS.CommitInput<Credential>()
-        //first follow remote ops
-        //TODO
+    private func commit(
+        input: DiMLS.CommitInput<Credential>,
+        sender: Sender,
+    ) throws -> DiMLS.CommitEffect<Credential> {
+        var newRemotes: [DiMLS.CredentialedKeyPackage<Credential>] = []
 
-        //then perform own actions if not redundant
-        for action in pendingState.pendingLocalOps {
-            result.proposals.insert(action.value)
+        //modify remotes and group
+        for action in input.proposals {
+            switch action {
+            case .add(let credentialKeyPackage):
+                newRemotes.append(credentialKeyPackage)
+                //have to add to the total group that serves as a identity provider
+                try totalGroup.add(member: credentialKeyPackage.credential)
+            }
         }
 
-        //inject causal dependency if needed
-        //TODO
+        let sendChannel = try lazySender.readyChannel
 
-        //broadcast new keys if necessary
-        //TODO
+        let (commitMessage, welcome) = try sendChannel.commit(input: input)
 
-        return result
+        //load the new commit in each remote group
+        //        let commitMessage = try commitOutput.commitMessage.toBytes()
+
+        //        let newEpoch = try sendChannel.currentEpoch
+        //        for remote in receivers.values {
+        //            remote
+        //                .newLocal(commit: commitMessage)
+        //                    commit: .commit(
+        //                        .init(
+        //                            wireFormat: .init(
+        //                                mlsCommit: commitMessage,
+        //                                //todo: propose new leaf node
+        //                                proposal: .init()
+        //                            ),
+        //                            //todo: symmetric header key data
+        //                            headerKeyData: .init(),
+        //                            epoch: newEpoch
+        //                        )
+        //                    )
+        //                )
+        //        }
+
+        if !newRemotes.isEmpty {
+            //            let welcome = try (welcome.tryUnwrap)
+
+            for newRemote in newRemotes {
+                let referenceId = newRemote.credential.referenceId
+
+                guard receivers[referenceId] == nil else {
+                    throw DiMLSError.duplicateMember
+                }
+
+                //this should now be handled within the send channel
+                //                let diWelcome = DiPrototypeWelcome(
+                //                    diGroupContext: totalGroup.archive,
+                //                    mlsWelcome: welcome,
+                //                    recipientInitKeyData:
+                //                        try M.initKeyDataFrom(keyPackage: newRemote.keyPackage),
+                //                    recipientInfo: referenceId,
+                //                    epoch: newEpoch
+                //                )
+
+                //                receivers[referenceId] = .new(diWelcome: welcome)
+
+                //                try totalGroup.added(member: newRemote.credential.referenceId)
+            }
+        }
+
+        return .init(
+            didIntroduceNewPubKey: input.newSenderLeafNode,
+            localOps: [],
+            followOps: [],
+            dependencies: [:]
+        )
     }
 }
 
@@ -236,6 +302,13 @@ public enum DiMLSOperations<C: DiMLSCredential>: Sendable {
         case .add(let c):
             "add \(c)"
         }
+    }
+
+    public var adding: DiMLS.CredentialedKeyPackage<C>? {
+        guard case .add(let credential) = self else {
+            return nil
+        }
+        return credential
     }
 }
 

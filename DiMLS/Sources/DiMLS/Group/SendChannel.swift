@@ -7,7 +7,24 @@
 
 import Foundation
 
-public protocol SendChannel: Archivable {
+//not Archivable as it can't be initialized from a bare archive object
+public protocol SendChannel {
+    associatedtype Credential: DiMLSCredential
+    associatedtype Archive: Sendable, Codable
+    associatedtype IdentityProvider
+
+    associatedtype Commit
+    associatedtype Welcome
+
+    var currentEpoch: UInt64 { get }
+
+    func commit(input: DiMLS.CommitInput<Credential>) throws -> (
+        commitMessage: Commit,
+        welcomes: [Welcome]
+    )
+
+    init(archive: Archive, identityProvider: IdentityProvider) throws
+
     var archive: Archive { get throws }
     func encrypt(plaintext: Data, authenticating: Data) throws -> Data
 }
@@ -24,10 +41,15 @@ public enum LazySendChannel<R: SendChannel> {
     //serves as a mutex on snapshot of Q state
     case creating(Task<R.Archive, Error>)
 
-    public init(archive: Archive) throws {
+    public init(
+        archive: Archive,
+        identityProvider: R.IdentityProvider
+    ) throws {
         switch archive {
         case .ready(let archive):
-            self = .ready(try .init(archive: archive))
+            self = .ready(
+                try .init(archive: archive, identityProvider: identityProvider)
+            )
         case .queued:
             self = .queued
         }
@@ -43,7 +65,7 @@ public enum LazySendChannel<R: SendChannel> {
     }
 }
 
-extension LazySendChannel: Archivable {
+extension LazySendChannel {
     public enum Archive: Sendable, Codable {
         case ready(R.Archive)
         case queued

@@ -56,17 +56,33 @@ extension DiMLSPrototype {
             self.totalGroup = totalGroup
             self.receivers = receivers
             self.pendingState = pendingState
-            self.lazySender = try .init(archive: lazySender)
+            self.lazySender = try .init(
+                archive: lazySender,
+                identityProvider: .init(
+                    myReferenceId: myCredential.referenceId,
+                    diGroupState: totalGroup
+                )
+            )
         }
 
         public init(archive: Archive) throws {
+            let myCredential = try Credential(encoded: archive.myCredential)
+            let totalGroup = try DiGroupState<C>(archive: archive.totalGroup)
             try self.init(
-                myCredential: try .init(encoded: archive.myCredential),
-                totalGroup: .init(archive: archive.totalGroup),
+                myCredential: myCredential,
+                totalGroup: totalGroup,
                 receivers: archive.receivers
-                    .mapValues { try Receiver(archive: $0) },
+                    .mapValues {
+                        try Receiver(archive: $0)
+                    },
                 pendingState: .init(archive: archive.pendingState),
-                lazySender: try .init(archive: archive.lazySender)
+                lazySender: try .init(
+                    archive: archive.lazySender,
+                    identityProvider: .init(
+                        myReferenceId: myCredential.referenceId,
+                        diGroupState: totalGroup
+                    )
+                )
             )
         }
 
@@ -154,6 +170,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     ) throws -> Self {
         let (archive, welcome, epoch) = try M.SenderGroup
             .create(myCredential: myCredential.encoded, adding: [])
+        assert(welcome == nil)
 
         return try .init(
             myCredential: myCredential,
@@ -173,7 +190,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
             ),
             receivers: [:],
             pendingState: .create(),
-            lazySender: .ready(.init(mlsGroup: archive))
+            lazySender: .ready(.newEmpty(mlsGroupArchive: archive))
         )
     }
 
@@ -252,6 +269,26 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
         //        )
     }
 
+    public func prepareCommit() throws -> DiMLS.CommitInput<Credential> {
+        assert(pendingState.commitNeeded)
+        var result = DiMLS.CommitInput<Credential>()
+        //first follow remote ops
+        //TODO
+
+        //then perform own actions if not redundant
+        for action in pendingState.pendingLocalOps {
+            result.proposals.insert(action.value)
+        }
+
+        //inject causal dependency if needed
+        //TODO
+
+        //broadcast new keys if necessary
+        //TODO
+
+        return result
+    }
+
     //    public func encrypt(
     //        plaintext: Data,
     //        authenticating: Data
@@ -313,22 +350,6 @@ extension DiMLSPrototype.Group {
     //
     //        //could dedupe with pendingFollowOps, or defer to commit creation
     //        return try (remoteState.epochs.last?.epochCounter).tryUnwrap
-    //    }
-
-    //should return a result
-    //    private func commitIfNecessary() throws -> CommitEffect? {
-    //        guard pendingState.commitNeeded else {
-    //            return nil
-    //        }
-    //        return try commit()
-    //    }
-
-    //    private func commit() throws -> CommitEffect {
-    //        assert(pendingState.commitNeeded)
-    //
-    //        let input = try prepareCommit()
-    //
-    //        return try commit(input: input)
     //    }
 
     //    private func commit(input: CommitInput) throws -> CommitEffect {

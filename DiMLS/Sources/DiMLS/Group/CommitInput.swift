@@ -6,8 +6,8 @@
 //
 
 extension DiMLS {
-    struct CommitInput<C: DiMLSCredential> {
-        var proposals: Set<DiMLSOperations<C>>
+    public struct CommitInput<C: DiMLSCredential> {
+        public var proposals: Set<DiMLSOperations<C>>
 
         //psk's
         struct Dependency {
@@ -16,9 +16,9 @@ extension DiMLS {
         }
         var dependencies: [Dependency]
 
-        var newSenderLeafNode: Bool
+        public var newSenderLeafNode: Bool
 
-        init() {
+        public init() {
             proposals = []
             dependencies = []
             newSenderLeafNode = false
@@ -33,16 +33,5 @@ extension DiMLS {
             self.dependencies = dependencies
             self.newSenderLeafNode = newSenderLeafNode
         }
-
-        //        var basicInput: BasicMLSCommitInput {
-        //            get throws {
-        //                .init(
-        //                    proposals: .init(proposals.map(\.basicOperation)),
-        //                    //todo - need to get the actual bytes
-        //                    dependencies: [],
-        //                    newSenderLeafNode: newSenderLeafNode
-        //                )
-        //            }
-        //        }
     }
 }

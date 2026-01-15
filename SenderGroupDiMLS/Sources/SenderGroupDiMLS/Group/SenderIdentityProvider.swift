@@ -1,0 +1,83 @@
+//
+//  PrototypeSenderView.swift
+//  SenderGroupDiMLS
+//
+//  Created by Mark @ Germ on 1/14/26.
+//
+
+import DiMLS
+import Foundation
+
+extension DiGroupState {
+    public final class PrototypeSenderView {
+        let myReferenceId: DiMLS.ReferenceID
+        let diGroupState: DiGroupState
+
+        init(myReferenceId: DiMLS.ReferenceID, diGroupState: DiGroupState) {
+            self.myReferenceId = myReferenceId
+            self.diGroupState = diGroupState
+        }
+    }
+}
+
+extension DiGroupState.PrototypeSenderView: IdentityProviderProtocol {
+    public func validateMember(
+        signingIdentity: SigningIdentityFfi,
+        timestamp: UInt64?,
+        context: MemberValidationContextFfi
+    ) throws {
+        try isMember(
+            basicCredential: signingIdentity.basicCredential().tryUnwrap
+        )
+    }
+
+    public func validateExternalSender(
+        signingIdentity: SigningIdentityFfi,
+        timestamp: UInt64?,
+        extensions: ExtensionListFfi?
+    ) throws {
+        throw MLSWrapperError.unsupported
+    }
+
+    public func identity(
+        signingIdentity: SigningIdentityFfi,
+        extensions: ExtensionListFfi
+    ) throws -> Data {
+        try signingIdentity.basicCredential().tryUnwrap
+    }
+
+    public func validSuccessor(
+        predecessor: SigningIdentityFfi,
+        successor: SigningIdentityFfi,
+        extensions: ExtensionListFfi
+    ) throws -> Bool {
+        let basicPredecessor = try predecessor.basicCredential().tryUnwrap
+        let basicSuccessor = try successor.basicCredential().tryUnwrap
+        return basicSuccessor == basicPredecessor
+    }
+
+    //just basic credential
+    public func supportedTypes() -> [UInt16] { [1] }
+
+    private func isMember(basicCredential: Data) throws {
+        let credential = try Credential(encoded: basicCredential)
+
+        let referenceId = credential.referenceId
+
+        guard referenceId == myReferenceId else {
+            throw MLSWrapperError.notMember
+        }
+
+        let membership = try diGroupState.members[referenceId].tryUnwrap
+        //if not joined, accept any credential
+        guard !membership.epochs.isEmpty else {
+            return
+        }
+
+        let credentials = membership.epochs.map(\.credential)
+
+        guard credentials.contains(credential) else {
+            throw MLSWrapperError.notMember
+        }
+    }
+}
