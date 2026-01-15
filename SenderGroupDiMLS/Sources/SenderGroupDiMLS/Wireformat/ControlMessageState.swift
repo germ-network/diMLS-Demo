@@ -29,6 +29,15 @@ public enum ControlMessageState: Sendable {
         return diPrototypeCommit
     }
 
+    public var epoch: DiMLS.EpochID {
+        switch self {
+        case .welcome(let diPrototypeWelcome):
+            diPrototypeWelcome.epoch
+        case .commit(let diPrototypeCommit):
+            diPrototypeCommit.epoch
+        }
+    }
+
     func headerEncrypt<M: SendGroupMLSInterface>(
         privateMessage: Data,
         interface: M.Type
@@ -58,6 +67,13 @@ public enum ControlMessageState: Sendable {
     enum WireFormat {
         case welcome(DiPrototypeWelcome.WireFormat)
         case commit(DiPrototypeCommit.WireFormat)
+    }
+
+    var epochCommit: DiMLS.EpochCommit {
+        .init(
+            epoch: epoch,
+            commit: .init(wireFormat.encode(options: .init()))
+        )
     }
 }
 
@@ -102,16 +118,7 @@ extension ControlMessageState.WireFormat: CBOREncodable {
     }
 }
 
-extension ControlMessageState: DiControlMessage {
-    public var epoch: UInt64 {
-        switch self {
-        case .welcome(let diPrototypeWelcome):
-            diPrototypeWelcome.epoch
-        case .commit(let diPrototypeCommit):
-            diPrototypeCommit.epoch
-        }
-    }
-}
+extension ControlMessageState: DiControlMessage {}
 
 extension ControlMessageState: Archivable {
     public enum Archive: Codable, Sendable {

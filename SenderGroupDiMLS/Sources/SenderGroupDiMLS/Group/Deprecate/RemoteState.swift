@@ -136,46 +136,6 @@ extension DiMLSPrototype.Group.RemoteState: RemoteStateInterface {
     public var receivedWelcome: Bool {
         group != nil
     }
-
-    public func package(
-        privateMessage: Data,
-        epoch: UInt64,
-        staplingCommit: Bool
-    ) throws -> DiMLS.EncryptOutput {
-        let inFlightCommits = try inFlightCommits.tryUnwrap
-        let control = inFlightCommits.current
-
-        //staple
-        let body = {
-            guard staplingCommit else {
-                return privateMessage
-            }
-
-            let result = StapledMessage(
-                appMessage: privateMessage,
-                control: control.wireFormat
-            ).encode(options: .init())
-
-            return .init(result)
-        }()
-
-        let headerEncrypted = try control.headerEncrypt(
-            privateMessage: body,
-            interface: M.self
-        )
-        //
-
-        let headerEncryptedControl = try control.headerEncrypt(
-            privateMessage: .init(control.wireFormat.encode(options: .init())),
-            interface: M.self
-        )
-
-        return .init(
-            privateMessage: headerEncrypted,
-            epoch: epoch,
-            additionalCommits: inFlightCommits.previous
-        )
-    }
 }
 
 extension DiMLSPrototype.Group.Epoch: Archivable {

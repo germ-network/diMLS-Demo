@@ -5,6 +5,7 @@
 //  Created by Mark @ Germ on 12/14/25.
 //
 
+import Crypto
 import DiMLS
 import Foundation
 
@@ -91,6 +92,8 @@ public protocol SenderGroupInterface {
     //state
     func currentEpoch() -> UInt64
     func recipients() throws -> [Data]
+
+    func headerKey(diGroupId: Data) throws -> SymmetricKey
 }
 
 public protocol ReceiveGroupInterface {

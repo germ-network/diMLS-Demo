@@ -60,8 +60,13 @@ public enum DiMLS {
     }
 
     public struct EpochCommit: Sendable, Codable {
-        let epoch: UInt64
+        public let epoch: UInt64
         public let commit: Data
+
+        public init(epoch: UInt64, commit: Data) {
+            self.epoch = epoch
+            self.commit = commit
+        }
     }
 
     //in theory, C should be contained in and extractable from the keyPackage,

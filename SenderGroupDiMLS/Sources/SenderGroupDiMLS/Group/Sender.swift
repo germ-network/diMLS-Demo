@@ -5,6 +5,7 @@
 //  Created by Mark @ Germ on 1/6/26.
 //
 
+import Crypto
 import DiMLS
 import Foundation
 
@@ -55,6 +56,14 @@ extension DiMLSPrototype.Group.Sender {
         var current: ControlMessageState
         var previous: [DiMLS.EpochCommit]
 
+        static func new(welcome: DiPrototypeWelcome) -> Self {
+            .init(
+                lastAcknowledgedEpoch: nil,
+                current: .welcome(welcome),
+                previous: []
+            )
+        }
+
         init(
             lastAcknowledgedEpoch: DiMLS.EpochID? = nil,
             current: ControlMessageState,
@@ -63,6 +72,29 @@ extension DiMLSPrototype.Group.Sender {
             self.lastAcknowledgedEpoch = lastAcknowledgedEpoch
             self.current = current
             self.previous = previous
+        }
+
+        func committed(
+            commit: Data,
+            epoch: DiMLS.EpochID,
+            headerKey: SymmetricKey
+        ) throws {
+            //current into previous
+            let archived = current.epochCommit
+
+            if let last = previous.last {
+                assert(archived.epoch == last.epoch + 1)
+            }
+            previous.append(archived)
+
+            current = .commit(
+                .init(
+                    //todo: propose and pass in proposals
+                    wireFormat: .init(mlsCommit: commit, proposal: .init()),
+                    headerKeyData: headerKey.dataRepresentation,
+                    epoch: epoch
+                )
+            )
         }
     }
 }
@@ -115,6 +147,17 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
             authenticating: .init()
         )
 
+        try committed(
+            commit: commitMessage,
+            adding: {
+                guard let welcomeMessage else {
+                    return nil
+                }
+
+                return (welcomeMessage, adding)
+            }()
+        )
+
         let epoch = mlsGroup.currentEpoch()
         let commit = DiPrototypeCommit(
             wireFormat: .init(
@@ -145,6 +188,47 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         return (commit, welcomes)
     }
 
+    //update the inflight map
+    private func committed(
+        commit: Data,
+        adding: (Data, [DiMLS.CredentialedKeyPackage<C>])?
+    ) throws {
+        let diGroupId = identityProvider.diGroupState.diGroupId
+
+        for remote in inFlightMap.values {
+            try remote.committed(
+                commit: commit,
+                epoch: mlsGroup.currentEpoch(),
+                headerKey:
+                    mlsGroup
+                    .headerKey(diGroupId: diGroupId)
+            )
+        }
+
+        if let (welcome, added) = adding {
+            let epoch = currentEpoch()
+
+            for newCredential in added {
+                assert(inFlightMap[newCredential.credential.referenceId] == nil)
+                let initKey = try M.initKeyDataFrom(
+                    keyPackage: newCredential.keyPackage
+                )
+
+                inFlightMap[newCredential.credential.referenceId] =
+                    .new(
+                        welcome: .init(
+                            diGroupId: diGroupId,
+                            joinedMembers: correspondingRecipientEpoch,
+                            mlsWelcome: welcome,
+                            recipientInitKeyData: initKey,
+                            recipientInfo: newCredential.credential.referenceId,
+                            epoch: epoch
+                        )
+                    )
+            }
+        }
+    }
+
     public func currentEpoch() -> UInt64 {
         mlsGroup.currentEpoch()
     }
@@ -160,16 +244,24 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         return try mlsGroup.recipients()
             .map { try Credential(encoded: $0) }
             .map {
-                let inFlight =
-                    inFlightMap[$0.referenceId]?
-                    .previous ?? []
+                let inFlight = try (inFlightMap[$0.referenceId]).tryUnwrap
+
+                let stapled = StapledMessage(
+                    appMessage: privateMessage,
+                    control: inFlight.current.wireFormat
+                )
+
+                let headerEncrypted = try inFlight.current.headerEncrypt(
+                    privateMessage: .init(stapled.encode(options: .init())),
+                    interface: M.self
+                )
 
                 return (
                     $0,
                     .init(
-                        privateMessage: privateMessage,  //todo: staple and header encrypt
+                        privateMessage: headerEncrypted,  //todo: staple and header encrypt
                         epoch: epoch,
-                        additionalCommits: inFlight
+                        additionalCommits: inFlight.previous
                     )
                 )
             }

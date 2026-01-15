@@ -196,7 +196,7 @@ public enum SessionEncryptionSuites: UInt8, Codable, Sendable {
     case mlsCurve25519ChaChaPoly = 1
 }
 
-extension SendGroupMLSSender: SenderGroupInterface {
+extension SendGroupMLSSender: Archivable {
     public convenience init(archive: Archive) throws {
         let identityProvider = SenderIdentityProvider(
             myCredential: archive.client.clientId,
@@ -235,7 +235,9 @@ extension SendGroupMLSSender: SenderGroupInterface {
         //this is encoded in the above but is opaque to us
         let recipients: Set<Data>
     }
+}
 
+extension SendGroupMLSSender: SenderGroupInterface {
     public func commit(
         input: BasicMLSCommitInput,
         authenticating: Data,
@@ -295,6 +297,14 @@ extension SendGroupMLSSender: SenderGroupInterface {
         assert(recipients.count + 1 == members.count)
 
         return recipients
+    }
+
+    public func headerKey(diGroupId: Data) throws -> SymmetricKey {
+        try mlsGroup.exportKey(
+            width: 32,
+            label: Data("diMlsPrototype.headerExport".utf8),
+            context: diGroupId
+        )
     }
 }
 
