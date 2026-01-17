@@ -22,7 +22,7 @@ let package = Package(
             url: "https://github.com/apple/swift-crypto.git",
             from: "4.0.0"
         ),
-        .package(path: "../DiMLS"),
+        .package(path: "../../DiMLS"),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
