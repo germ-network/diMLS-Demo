@@ -74,12 +74,7 @@ extension DiMLSPrototype: DiMLS.Client {
     public func process(
         wireWelcome: Data,
         keyPackageId: DiMLS.KeyPackageId?
-    ) throws
-        -> (
-            DiMLS.KeyPackageId,
-            ProtoWelcomeOutput<C, M>
-        )
-    {
+    ) throws -> (DiMLS.KeyPackageId, ProtoWelcomeOutput<C, M>) {
         //header decrypt
         let (keyPackageId, headerDecrypted) = try initDecrypt(
             headerEncrypted: wireWelcome,

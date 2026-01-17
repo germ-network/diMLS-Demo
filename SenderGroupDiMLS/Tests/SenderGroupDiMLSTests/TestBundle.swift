@@ -45,7 +45,9 @@ final class TestBundle<C: DiMLS.Client> {
 
     //for bootstrap purposes, first member adds and ensures
     //new send group is setup and received by everyone
-    func addMember(credential: C.Credential? = nil) async throws -> TestClient<C> {
+    func addMember(
+        credential: C.Credential? = nil
+    ) async throws -> TestClient<C> {
         let newCredential = credential ?? mockCredentialFactory()
         let newClient = try C.create(credential: newCredential)
 
@@ -127,7 +129,7 @@ final class TestBundle<C: DiMLS.Client> {
 
             if await member.client.credential == first.client.credential {
                 //the adder doesn't need to process the welcome
-                let _ = try await member.group.received(welcome: welcomeOutput)
+                let _ = try await member.received(welcome: welcomeOutput)
             } else {
                 await #expect(throws: (any Error).self) {
                     let _ = try await member.group.received(welcome: welcomeOutput)
@@ -158,6 +160,13 @@ final class TestBundle<C: DiMLS.Client> {
 struct TestClient<C: DiMLS.Client> {
     let client: C
     let group: C.Group
+
+    //filling in the send groups, the welcome will get encrypted
+    //to the keyPackage's init key, so the client should process, then
+    //redirect
+    func received(welcome: C.WelcomeOutput) throws {
+
+    }
 }
 
 extension Optional {
