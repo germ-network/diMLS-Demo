@@ -77,36 +77,100 @@ extension DiMLS.DiGroup {
     public typealias CredentialKeyPackageFetcher = (Credential) async throws -> Data
     public typealias ReferenceIdKeyPackageFetcher = (
         DiMLS.ReferenceID
-    ) async throws -> Data
+    ) async throws -> DiMLS.CredentialedKeyPackage<Credential>
+
+    public var needsSendChannelSetup: Bool {
+        guard case .queued = lazySender else {
+            return false
+        }
+        return true
+    }
 
     public func setupChannel(
+        myCredential: Credential,
         credentialFetcher: @escaping CredentialKeyPackageFetcher,
         referenceIdFetcher: @escaping ReferenceIdKeyPackageFetcher
-    ) async throws {
+    ) throws -> Task<Void, Error> {
         guard case .queued = lazySender else {
             if case .creating(let task) = lazySender {
-                try await task.value
+                return task
             }
-            return
+            throw DiMLSError.sendGroupNotReady
         }
         let task = Task {
-            try await createSendGroup(
-                credentialFetcher: credentialFetcher,
-                referenceIdFetcher: referenceIdFetcher
-            )
+            do {
+                let archive = try await createSendGroup(
+                    myCredential: myCredential,
+                    credentialFetcher: credentialFetcher,
+                    referenceIdFetcher: referenceIdFetcher
+                )
+
+                let identityProvider = Sender.identityProvider(
+                    totalGroup: totalGroup,
+                    sender: myCredential
+                )
+
+                lazySender = .ready(
+                    try .init(
+                        archive: archive,
+                        identityProvider: identityProvider
+                    )
+                )
+            } catch {
+                print("error creating: \(error)")
+                lazySender = .queued
+                throw error
+            }
         }
         lazySender = .creating(task)
-        try await task
+        return task
     }
 
     private func createSendGroup(
+        myCredential: Credential,
         credentialFetcher: CredentialKeyPackageFetcher,
         referenceIdFetcher: ReferenceIdKeyPackageFetcher
     ) async throws -> Sender.Archive {
+        if case .ready = lazySender {
+            throw DiMLSError.disallowed
+        }
         //capture a snapshot of what the group needs
-        let members = totalGroup.membershipForSenderCreation
+        var remotes = [DiMLS.ReferenceID: SendChannelInputs<Credential>.Remote]()
 
-        throw DiMLSError.notImplemented
+        for member
+            in totalGroup
+            .membershipForCreating(sender: myCredential.referenceId)
+        {
+            switch member.value {
+            case .credential(let participant):
+                let keyPackage = try await credentialFetcher(participant.0)
+
+                remotes[member.key] = .init(
+                    keyPackage: .init(
+                        credential: participant.0,
+                        keyPackage: keyPackage
+                    ),
+                    theirEpoch: participant.1
+                )
+            case .referenceId(let referenceId):
+                remotes[member.key] = .init(
+                    keyPackage: try await referenceIdFetcher(referenceId),
+                    theirEpoch: nil
+                )
+            }
+        }
+
+        return try Sender.create(
+            input: .init(
+                diGroupID: totalGroup.diGroupId,
+                myCredential: myCredential,
+                remotes: remotes
+            ),
+            identityProvider: Sender.identityProvider(
+                totalGroup: totalGroup,
+                sender: myCredential
+            )
+        )
     }
 
     public func encryptWithCommits(
@@ -159,30 +223,7 @@ extension DiMLS.DiGroup {
 
         let (commitMessage, welcome) = try sendChannel.commit(input: input)
 
-        //load the new commit in each remote group
-        //        let commitMessage = try commitOutput.commitMessage.toBytes()
-
-        //        let newEpoch = try sendChannel.currentEpoch
-        //        for remote in receivers.values {
-        //            remote
-        //                .newLocal(commit: commitMessage)
-        //                    commit: .commit(
-        //                        .init(
-        //                            wireFormat: .init(
-        //                                mlsCommit: commitMessage,
-        //                                //todo: propose new leaf node
-        //                                proposal: .init()
-        //                            ),
-        //                            //todo: symmetric header key data
-        //                            headerKeyData: .init(),
-        //                            epoch: newEpoch
-        //                        )
-        //                    )
-        //                )
-        //        }
-
         if !newRemotes.isEmpty {
-            //            let welcome = try (welcome.tryUnwrap)
 
             for newRemote in newRemotes {
                 let referenceId = newRemote.credential.referenceId
@@ -190,20 +231,6 @@ extension DiMLS.DiGroup {
                 guard receivers[referenceId] == nil else {
                     throw DiMLSError.duplicateMember
                 }
-
-                //this should now be handled within the send channel
-                //                let diWelcome = DiPrototypeWelcome(
-                //                    diGroupContext: totalGroup.archive,
-                //                    mlsWelcome: welcome,
-                //                    recipientInitKeyData:
-                //                        try M.initKeyDataFrom(keyPackage: newRemote.keyPackage),
-                //                    recipientInfo: referenceId,
-                //                    epoch: newEpoch
-                //                )
-
-                //                receivers[referenceId] = .new(diWelcome: welcome)
-
-                //                try totalGroup.added(member: newRemote.credential.referenceId)
             }
         }
 

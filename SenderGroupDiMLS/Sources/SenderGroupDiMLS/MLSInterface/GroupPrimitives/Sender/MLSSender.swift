@@ -285,6 +285,12 @@ extension SendGroupMLSSender: SenderGroupInterface {
             ).toBytes()
     }
 
+    public var myCredential: Data {
+        get throws {
+            try mlsGroup.sender
+        }
+    }
+
     public func currentEpoch() -> UInt64 {
         mlsGroup.currentEpoch()
     }

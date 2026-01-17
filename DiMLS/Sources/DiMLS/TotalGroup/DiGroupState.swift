@@ -50,11 +50,16 @@ public final class DiGroupState<Credential: DiMLSCredential> {
     //        members.insert(member)
     //    }
 
-    var membershipForSenderCreation: [DiMLS.ReferenceID: DiMLS.Participant<Credential>] {
-        members.mapValues { membership in
-            let credential = membership.epochs.last?.credential
-            if let credential {
-                return .credential(credential)
+    func membershipForCreating(
+        sender: DiMLS.ReferenceID
+    ) -> [DiMLS.ReferenceID: DiMLS.Participant<Credential>] {
+        members.compactMapValues { membership in
+            guard membership.referenceId != sender else {
+                return nil
+            }
+            let epoch = membership.epochs.last
+            if let epoch {
+                return .credential(epoch.credential, epoch.epoch)
             } else {
                 return .referenceId(membership.referenceId)
             }

@@ -16,11 +16,21 @@ public protocol SendChannel {
     associatedtype Commit
     associatedtype Welcome
 
-    func currentEpoch() -> UInt64
+    static func identityProvider(
+        totalGroup: DiGroupState<Credential>,
+        sender: Credential
+    ) -> IdentityProvider
+
+    static func create(
+        input: SendChannelInputs<Credential>,
+        identityProvider: IdentityProvider
+    ) throws -> Archive
 
     init(archive: Archive, identityProvider: IdentityProvider) throws
 
     var archive: Archive { get throws }
+
+    func currentEpoch() -> UInt64
 
     func commit(input: DiMLS.CommitInput<Credential>) throws -> (
         commitMessage: Commit,
@@ -31,19 +41,43 @@ public protocol SendChannel {
     func encrypt(plaintext: Data, authenticating: Data) throws -> [(
         Credential, DiMLS.EncryptOutput
     )]
+
 }
 
-public protocol PreSendChannel: Archivable {
-    associatedtype Credential: DiMLSCredential
-    var recipients: [DiMLS.ReferenceID: DiMLS.Participant<Credential>] { get }
-    var archive: Archive { get throws }
+public struct SendChannelInputs<Credential: DiMLSCredential> {
+    public let diGroupID: Data
+    public let myCredential: Credential
+    public let remotes: [DiMLS.ReferenceID: Remote]
+
+    public struct Remote {
+        public let keyPackage: DiMLS.CredentialedKeyPackage<Credential>
+        //which epoch this credential corresponds to
+        public let theirEpoch: UInt64?
+
+        public init(
+            keyPackage: DiMLS.CredentialedKeyPackage<Credential>,
+            theirEpoch: UInt64?
+        ) {
+            self.keyPackage = keyPackage
+            self.theirEpoch = theirEpoch
+        }
+    }
+
+    public var correspondingRecipientEpoch: [DiMLS.ReferenceID: UInt64] {
+        remotes.reduce(into: [:]) { result, remote in
+            if let epoch = remote.value.theirEpoch {
+                assert(result[remote.key] == nil)
+                result[remote.key] = epoch
+            }
+        }
+    }
 }
 
 public enum LazySendChannel<R: SendChannel> {
     case ready(R)
     case queued
     //serves as a mutex on snapshot of Q state
-    case creating(Task<R.Archive, Error>)
+    case creating(Task<Void, Error>)
 
     public init(
         archive: Archive,

@@ -31,10 +31,6 @@ extension DiMLSPrototype.Group {
             self.inFlightMap = inFlightMap
         }
 
-        //        private init(mlsGroup: M.SenderGroup) {
-        //            self.mlsGroup = mlsGroup
-        //        }
-
         public init(
             archive: Archive,
             identityProvider: DiGroupState<C>.PrototypeSenderView
@@ -124,6 +120,49 @@ extension DiMLSPrototype.Group.Sender.InFlight: Archivable {
 }
 
 extension DiMLSPrototype.Group.Sender: SendChannel {
+    public static func identityProvider(
+        totalGroup: DiGroupState<C>,
+        sender: C
+    ) -> DiGroupState<C>.PrototypeSenderView {
+        .init(
+            myReferenceId: sender.referenceId,
+            diGroupState: totalGroup
+        )
+    }
+
+    public static func create(
+        input: SendChannelInputs<C>,
+        identityProvider: DiGroupState<C>.PrototypeSenderView
+    ) throws -> Archive {
+        let (sendingGroupArchive, _welcome, currentEpoch) = try M.SenderGroup.create(
+            myCredential: input.myCredential.encoded,
+            adding: input.remotes.values.map { $0.keyPackage.keyPackage }
+        )
+
+        let welcome = try _welcome.tryUnwrap
+
+        return .init(
+            mlsGroup: sendingGroupArchive,
+            correspondingRecipientEpoch: input.correspondingRecipientEpoch,
+            inFlight: try input.remotes.mapValues {
+                let initKey =
+                    try M
+                    .initKeyDataFrom(keyPackage: $0.keyPackage.keyPackage)
+                return DiMLSPrototype.Group.Sender.InFlight
+                    .new(
+                        welcome: .init(
+                            diGroupId: input.diGroupID,
+                            joinedMembers: input.correspondingRecipientEpoch,
+                            mlsWelcome: welcome,
+                            recipientInitKeyData: initKey,
+                            recipientInfo: $0.keyPackage.credential.referenceId,
+                            epoch: currentEpoch
+                        )
+                    ).archive
+            }
+        )
+    }
+
     public func commit(input: DiMLS.CommitInput<C>) throws -> (
         commitMessage: DiPrototypeCommit,
         welcomes: [DiPrototypeWelcome]

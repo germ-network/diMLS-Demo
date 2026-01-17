@@ -7,8 +7,9 @@
 
 import DiMLS
 import Foundation
-import SenderGroupDiMLS
 import Testing
+
+@testable import SenderGroupDiMLS
 
 final class TestBundle<C: DiMLS.Client> {
     var members: [DiMLS.ReferenceID: TestClient<C>]
@@ -76,6 +77,30 @@ final class TestBundle<C: DiMLS.Client> {
         )
 
         //new member joins
+        //decoupled send group creation from encryption path
+        let needsSetup = await newDiGroup.needsSendChannelSetup
+        assert(needsSetup)
+
+        var joined: [C.Credential: Data] = [:]
+        for client in members.values {
+            await joined[client.client.credential] = try client.client.currentKeyPackage.keyPackage
+                .keyPackage
+        }
+
+        //for now, the whole bundle is joined
+        let bootstrap = BootstrapKeypackages<C.Credential>(
+            joined: joined,
+            invited: [:]
+        )
+
+        let setupTask = try await newDiGroup.setupChannel(
+            myCredential: newClient.credential,
+            credentialFetcher: bootstrap.credentialFetcher,
+            referenceIdFetcher: bootstrap.referenceIdFetcher
+        )
+
+        try await setupTask.value
+
         let joinOutput = try await newDiGroup.encryptWithCommits(
             plaintext: "hi everyone".utf8Data,
             authenticating: .init(),
@@ -142,6 +167,44 @@ extension Optional {
                 throw SenderGroupError.generic("unwrap")
             }
             return self
+        }
+    }
+}
+
+//stand-in for async
+struct BootstrapKeypackages<Credential: DiMLSCredential> {
+    let joined: [Credential: Data]
+    let invited: [DiMLS.ReferenceID: DiMLS.CredentialedKeyPackage<Credential>]
+
+    var credentialFetcher: (Credential) throws -> Data {
+        { try joined[$0].tryUnwrap }
+    }
+
+    var referenceIdFetcher: (DiMLS.ReferenceID) throws -> DiMLS.CredentialedKeyPackage<Credential> {
+        { try invited[$0].tryUnwrap }
+    }
+}
+
+extension DiMLSPrototype.Group {
+    private var readySendChannel: Sender {
+        get async throws {
+            switch lazySender {
+            case .creating(let task):
+                let _ = try await task.value
+                guard case .ready(let sender) = self.lazySender else {
+                    throw SenderGroupError.generic("not ready")
+                }
+                return sender
+            case .queued:
+                throw SenderGroupError.generic("not ready")
+            case .ready(let sender):
+                return sender
+            }
+        }
+    }
+    var myCredential: Credential {
+        get async throws {
+            try await .init(encoded: readySendChannel.mlsGroup.myCredential)
         }
     }
 }

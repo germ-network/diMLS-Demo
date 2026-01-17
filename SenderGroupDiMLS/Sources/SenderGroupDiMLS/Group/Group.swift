@@ -17,7 +17,8 @@ extension DiMLSPrototype {
         typealias EpochID = DiMLS.EpochID
 
         //MARK: Membership
-        var myCredential: C
+        //        var myCredential: C
+        let myReferenceId: DiMLS.ReferenceID
         public var totalGroup: DiGroupState<C>
 
         //MARK: remote state
@@ -32,13 +33,13 @@ extension DiMLSPrototype {
         public var lazySender: LazySendChannel<Sender>
 
         init(
-            myCredential: C,
+            myReferenceId: DiMLS.ReferenceID,
             totalGroup: DiGroupState<C>,
             receivers: [ReferenceID: Receiver],
             pendingState: DiMLS.PendingState<C>,
             lazySender: LazySendChannel<Sender>
         ) {
-            self.myCredential = myCredential
+            self.myReferenceId = myReferenceId
             self.totalGroup = totalGroup
             self.receivers = receivers
             self.pendingState = pendingState
@@ -46,30 +47,29 @@ extension DiMLSPrototype {
         }
 
         init(
-            myCredential: C,
+            myReferenceId: DiMLS.ReferenceID,
             totalGroup: DiGroupState<C>,
             receivers: [ReferenceID: Receiver],
             pendingState: DiMLS.PendingState<C>,
             lazySender: LazySendChannel<Sender>.Archive
         ) throws {
-            self.myCredential = myCredential
+            self.myReferenceId = myReferenceId
             self.totalGroup = totalGroup
             self.receivers = receivers
             self.pendingState = pendingState
             self.lazySender = try .init(
                 archive: lazySender,
                 identityProvider: .init(
-                    myReferenceId: myCredential.referenceId,
+                    myReferenceId: myReferenceId,
                     diGroupState: totalGroup
                 )
             )
         }
 
         public init(archive: Archive) throws {
-            let myCredential = try Credential(encoded: archive.myCredential)
             let totalGroup = try DiGroupState<C>(archive: archive.totalGroup)
             try self.init(
-                myCredential: myCredential,
+                myReferenceId: archive.myReferenceId,
                 totalGroup: totalGroup,
                 receivers: archive.receivers
                     .mapValues {
@@ -79,51 +79,12 @@ extension DiMLSPrototype {
                 lazySender: try .init(
                     archive: archive.lazySender,
                     identityProvider: .init(
-                        myReferenceId: myCredential.referenceId,
+                        myReferenceId: archive.myReferenceId,
                         diGroupState: totalGroup
                     )
                 )
             )
         }
-
-        //        private func createSendGroup() throws -> M.SenderGroup {
-        //            let keyPackages = try sendChannel.state.asQueued
-        //            guard totalGroup.count == keyPackages.count + 1 else {
-        //                throw SenderGroupError.incorrectSendState
-        //            }
-        //
-        //            //create group with known total members
-        //            let (sendingGroupArchive, _welcome, currentEpoch) = try M.SenderGroup.create(
-        //                myCredential: myCredential.encoded,
-        //                adding: .init(keyPackages.values)
-        //            )
-        //
-        //            let welcome = try _welcome.tryUnwrap
-        //
-        //            for (memberId, keyPackage) in keyPackages {
-        //                let diWelcome = DiPrototypeWelcome(
-        //                    diGroupContext: totalGroup.archive,
-        //                    mlsWelcome: welcome,
-        //                    recipientInitKeyData:
-        //                        try M
-        //                        .initKeyDataFrom(
-        //                            keyPackage: keyPackage
-        //                        ),
-        //                    recipientInfo: memberId,
-        //                    epoch: currentEpoch
-        //                )
-        //
-        //                if let remoteState = remoteStates[memberId] {
-        //                    try remoteState.queue(diWelcome: diWelcome)
-        //                } else {
-        //                    remoteStates[memberId] = .new(diWelcome: diWelcome)
-        //                }
-        //            }
-        //
-        //            sendChannel.state = .group(try .init(archive: sendingGroupArchive))
-        //
-        //            return try sendChannel.state.asGroup
-        //        }
     }
 }
 
@@ -173,7 +134,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
         assert(welcome == nil)
 
         return try .init(
-            myCredential: myCredential,
+            myReferenceId: myCredential.referenceId,
             totalGroup: .init(
                 archive: .init(
                     diGroupId: diGroupId
@@ -226,13 +187,13 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
                         epoch: epoch
                     )
             } else {
-                members[senderCredential.referenceId] =
+                members[credential.referenceId] =
                     .create(referenceId: credential.referenceId)
             }
         }
 
         return .init(
-            myCredential: try .init(encoded: myCredential),
+            myReferenceId: try Credential(encoded: myCredential).referenceId,
             totalGroup: try .init(
                 diWelcome: receivedGroup.diWelcome,
                 members: members
@@ -246,23 +207,6 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
             pendingState: .create(),
             lazySender: LazySendChannel<Sender>.queued
         )
-
-        //        return try .init(
-        //            myCredential: try .init(encoded: myCredential),
-        //            totalGroup: .init(
-        //                diWelcome: receivedGroup.diWelcome,
-        //                members: .init(
-        //                    receivedGroup.groupArchive
-        //                        .recipients + [receivedGroup.groupArchive.sender]
-        //                )
-        //            ),
-        //            // .init(archive: diMlsWelcome.context),
-        //            remoteStates: [
-        //                senderCredential.referenceId: try .init(receiveGroup: receivedGroup.groupArchive)
-        //            ],
-        //            pendingState: .create(),
-        //            sendingState: .queued(keyPackages)
-        //        )
     }
 
     public func prepareCommit() throws -> DiMLS.CommitInput<Credential> {
@@ -317,7 +261,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
 extension DiMLSPrototype.Group: Archivable {
     public struct Archive: Sendable, Codable {
-        let myCredential: Data
+        let myReferenceId: DiMLS.ReferenceID
         let totalGroup: DiGroupState<C>.Archive
         let receivers: [ReferenceID: Receiver.Archive]
         let pendingState: DiMLS.PendingState<C>.Archive
@@ -327,7 +271,7 @@ extension DiMLSPrototype.Group: Archivable {
     public var archive: Archive {
         get throws {
             .init(
-                myCredential: myCredential.encoded,
+                myReferenceId: myReferenceId,
                 totalGroup: totalGroup.archive,
                 receivers: try receivers.mapValues { try $0.archive },
                 pendingState: try pendingState.archive,

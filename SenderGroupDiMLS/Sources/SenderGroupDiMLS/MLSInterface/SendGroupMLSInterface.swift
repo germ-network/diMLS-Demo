@@ -91,6 +91,7 @@ public protocol SenderGroupInterface {
     ) throws -> (commitMessage: Data, welcome: Data?)
 
     //state
+    var myCredential: Data { get throws }
     func currentEpoch() -> UInt64
     func recipients() throws -> [Data]
 
