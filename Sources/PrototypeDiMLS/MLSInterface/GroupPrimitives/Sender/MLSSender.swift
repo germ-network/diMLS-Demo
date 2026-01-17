@@ -1,0 +1,350 @@
+//
+//  SendGroupMLSSender.swift
+//  SenderGroupDiMLS
+//
+//  Created by Mark @ Germ on 11/26/25.
+//
+
+import Crypto
+import DistributedMLS
+import Foundation
+
+public final class SendGroupMLSSender {
+    let client: Client
+    let mlsGroup: GroupFfi
+    let identityProvider: SenderIdentityProvider
+
+    //returns the welcome
+    public static func create(
+        myCredential: Data,
+        adding: [Data]
+    ) throws -> (Archive, welcome: Data?, epoch: UInt64) {
+        let remoteMembers =
+            try adding
+            .map {
+                try MessageFfi(bytes: $0)
+                    .intoKeyPackage()
+                    .getLeafNodeSigningIdentity()
+                    .basicCredential()
+                    .tryUnwrap
+            }
+
+        let remoteMemberSet = Set(remoteMembers)
+        assert(remoteMemberSet.count == remoteMembers.count)
+
+        let identityProvider = SenderIdentityProvider(
+            myCredential: myCredential,
+            remoteParties: remoteMemberSet
+        )
+
+        let newClient = try Client.create(
+            clientId: myCredential,
+            identityProvider: identityProvider
+        )
+
+        let mlsGroup = try newClient.mlsClient.createGroup(
+            groupId: SymmetricKey(size: .bits128).dataRepresentation
+        )
+
+        if adding.isEmpty {
+            try mlsGroup.writeToStorage()
+            let groupStorage = try newClient.managedStore.groupArchive()
+
+            return (
+                Archive(
+                    client: newClient.archive,
+                    mlsGroup: groupStorage,
+                    recipients: .init()
+                ),
+                nil,
+                mlsGroup.currentEpoch()
+            )
+        }
+
+        let commitOutput = try mlsGroup.addMembers(
+            keyPackages: try adding.map { try .init(bytes: $0) }
+        )
+
+        assert(commitOutput.welcomeMessage != nil)
+
+        let commitResult = try mlsGroup.processIncomingMessage(message: commitOutput.commitMessage)
+
+        try mlsGroup.writeToStorage()
+        let groupStorage = try newClient.managedStore.groupArchive()
+
+        return (
+            Archive(
+                client: newClient.archive,
+                mlsGroup: groupStorage,
+                recipients: .init()
+            ),
+            try commitOutput.welcomeMessage?.toBytes(),
+            mlsGroup.currentEpoch()
+        )
+    }
+
+    init(
+        client: Client,
+        mlsGroup: GroupFfi,
+        identityProvider: SenderIdentityProvider
+    ) {
+        self.client = client
+        self.mlsGroup = mlsGroup
+        self.identityProvider = identityProvider
+    }
+}
+
+extension SendGroupMLSSender {
+    class Client {
+        let clientId: Data
+        let mlsClient: ClientFfi
+        let managedStore: ManagedClientStore
+        let secretSigningKeyData: Data
+
+        //create new
+        static func create(
+            clientId: Data,
+            identityProvider: IdentityProviderProtocol
+        ) throws -> Client {
+            try .init(
+                archive: .init(newClientId: clientId),
+                groupArchive: nil,
+                identityProvider: identityProvider
+            )
+        }
+
+        init(
+            archive: Archive,
+            groupArchive: ManagedGroupStateStore.Archive?,
+            //todo: also PSK's for the group
+            identityProvider: IdentityProviderProtocol
+        ) throws {
+            self.clientId = archive.clientId
+
+            self.managedStore = .init(
+                archive: .init(
+                    keyPackages: archive.privateKeyPackages,
+                    preSharedKey: .init()
+                ),
+                groupArchive: groupArchive
+            )
+
+            let config = ClientConfigFfi(
+                clientKeypackageStorage: managedStore.keyPackages,
+                groupStateStorage: managedStore.groupStore,
+                identityProviderStorage: identityProvider,
+                preSharedKeyStorage: managedStore.preSharedKey,
+                useRatchetTreeExtension: true
+            )
+
+            self.secretSigningKeyData = archive.secretSigningKeyData
+            self.mlsClient = .init(
+                id: archive.clientId,
+                signatureKeypair: try .init(
+                    curve25519PrivateKeyBytes: archive.secretSigningKeyData
+                ),
+                clientConfig: config
+            )
+        }
+
+        var archive: Archive {
+            .init(
+                suite: .mlsCurve25519ChaChaPoly,
+                clientId: clientId,
+                secretSigningKeyData: secretSigningKeyData,
+                privateKeyPackages: managedStore.keyPackages.archive
+            )
+        }
+
+        struct Archive: Codable {
+            let suite: SessionEncryptionSuites
+            let clientId: Data
+            let secretSigningKeyData: Data
+            let privateKeyPackages: PrivateKeyPackageArchive
+
+            init(newClientId: Data) {
+                suite = .mlsCurve25519ChaChaPoly
+                clientId = newClientId
+                secretSigningKeyData = Curve25519.Signing.PrivateKey().rawRepresentation
+                privateKeyPackages = [:]
+            }
+
+            init(
+                suite: SessionEncryptionSuites,
+                clientId: Data,
+                secretSigningKeyData: Data,
+                privateKeyPackages: PrivateKeyPackageArchive
+            ) {
+                self.suite = suite
+                self.clientId = clientId
+                self.secretSigningKeyData = secretSigningKeyData
+                self.privateKeyPackages = privateKeyPackages
+            }
+        }
+    }
+}
+
+extension ContiguousBytes {
+    var dataRepresentation: Data {
+        withUnsafeBytes {
+            Data(Array($0))
+        }
+    }
+}
+
+public enum SessionEncryptionSuites: UInt8, Codable, Sendable {
+    case mlsCurve25519ChaChaPoly = 1
+}
+
+extension SendGroupMLSSender: Archivable {
+    public convenience init(archive: Archive) throws {
+        let identityProvider = SenderIdentityProvider(
+            myCredential: archive.client.clientId,
+            remoteParties: archive.recipients
+        )
+
+        let client = try Client(
+            archive: archive.client,
+            groupArchive: archive.mlsGroup.groupState,
+            identityProvider: identityProvider
+        )
+
+        let group = try client.mlsClient
+            .loadGroup(groupId: archive.mlsGroup.groupState.groupId)
+
+        self.init(
+            client: client,
+            mlsGroup: group,
+            identityProvider: identityProvider
+        )
+    }
+
+    public var archive: Archive {
+        get throws {
+            .init(
+                client: client.archive,
+                mlsGroup: try client.managedStore.groupArchive(),
+                recipients: .init(try recipients())
+            )
+        }
+    }
+
+    public struct Archive: Sendable, Codable {
+        let client: Client.Archive
+        let mlsGroup: ManagedGroupStore.Archive
+        //this is encoded in the above but is opaque to us
+        let recipients: Set<Data>
+    }
+}
+
+extension SendGroupMLSSender: SenderGroupInterface {
+    public func commit(
+        input: BasicMLSCommitInput,
+        authenticating: Data,
+    ) throws -> (
+        commitMessage: Data,
+        welcome: Data?
+    ) {
+        let adding = try input.proposals.compactMap(\.adding)
+            .map { try MessageFfi(bytes: $0) }
+        //add to the identity provider
+        for new in adding {
+            let keyPackage = try new.intoKeyPackage()
+
+            let basicCredential = try keyPackage.getLeafNodeSigningIdentity().basicCredential()
+                .tryUnwrap
+            identityProvider.remoteParties.insert(basicCredential)
+        }
+
+        let addProposals = try mlsGroup.proposeAddMembers(keyPackages: adding)
+
+        //insert PSK
+
+        //update my node if necessary
+
+        let commitOutput = try mlsGroup.commit(authenticatedData: authenticating)
+
+        let commitResult = try mlsGroup.processIncomingMessage(message: commitOutput.commitMessage)
+
+        return (
+            try commitOutput.commitMessage.toBytes(),
+            try commitOutput.welcomeMessage?.toBytes()
+        )
+    }
+
+    public func encrypt(
+        plaintext message: Data,
+        authenticating: Data
+    ) throws -> Data {
+        try mlsGroup
+            .encryptApplicationMessage(
+                message: message,
+                authenticatedData: authenticating,
+                //don't propose and message in sender groups
+                allowSelfProposals: false
+            ).toBytes()
+    }
+
+    public var myCredential: Data {
+        get throws {
+            try mlsGroup.sender
+        }
+    }
+
+    public func currentEpoch() -> UInt64 {
+        mlsGroup.currentEpoch()
+    }
+
+    public func recipients() throws -> [Data] {
+        let members = try mlsGroup.members().map {
+            try $0.getSigningIdentity().basicCredential().tryUnwrap
+        }
+        let recipients = members.filter { $0 != client.clientId }
+        assert(recipients.count + 1 == members.count)
+
+        return recipients
+    }
+
+    public func headerKey(diGroupId: Data) throws -> SymmetricKey {
+        try mlsGroup.exportKey(
+            width: 32,
+            label: Data("diMlsPrototype.headerExport".utf8),
+            context: diGroupId
+        )
+    }
+}
+
+public struct BasicMLSCommitInput {
+    let proposals: Set<BasicMLSOperations>
+
+    //this level doesn't care where it came from, what do I insert
+    struct IdentifiedPSK {
+        let id: Data
+        let key: Data
+    }
+    var dependencies: [IdentifiedPSK]
+
+    var newSenderLeafNode: Bool
+}
+
+//flatten DiMLSOperations to Basic Credentials
+public enum BasicMLSOperations: Hashable {
+    case add(Data)  //keyPackageMessages
+    case remove(Data)
+
+    var adding: Data? {
+        guard case .add(let data) = self else {
+            return nil
+        }
+        return data
+    }
+}
+
+extension DiMLSOperations {
+    var basicOperation: BasicMLSOperations {
+        switch self {
+        case .add(let credentialedKeyPackage):
+            .add(credentialedKeyPackage.keyPackage)
+        }
+    }
+}

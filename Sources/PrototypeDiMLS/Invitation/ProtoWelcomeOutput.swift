@@ -1,0 +1,28 @@
+//
+//  WelcomeOutput.swift
+//  SenderGroupDiMLS
+//
+//  Created by Mark @ Germ on 1/1/26.
+//
+
+import DistributedMLS
+import Foundation
+
+public struct ProtoWelcomeOutput<C: DiMLSCredential, M: SendGroupMLSInterface> {
+    let diWelcome: DiPrototypeWelcome.WireFormat
+    let groupArchive: M.ReceiveGroup.Archive
+    let welcomeEpoch: DiMLS.EpochID
+    let appPrivateMessage: Data?  //still needs to be run through the synch ratchet
+}
+
+extension ProtoWelcomeOutput: WelcomeOutputInterface {
+    public var diGroupId: Data {
+        diWelcome.diGroupId
+    }
+
+    public var senderReferenceId: DiMLS.ReferenceID {
+        get throws {
+            try C(encoded: groupArchive.sender).referenceId
+        }
+    }
+}
