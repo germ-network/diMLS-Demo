@@ -23,6 +23,7 @@ public struct DiPrototypeWelcome: Sendable {
         //what epoch of their send group corresponds to the Credential
         public let joinedMembers: [DiMLS.ReferenceID: UInt64]
         public let mlsWelcome: Data
+        public let dependency: DiMLS.Dependency?
         //with a deterministic encoding, we can sign over the previous with
         //the MLS signing key
         public let signature: Data
@@ -45,6 +46,7 @@ public struct DiPrototypeWelcome: Sendable {
         diGroupId: Data,
         joinedMembers: [DiMLS.ReferenceID: UInt64],
         mlsWelcome: Data,
+        dependency: DiMLS.Dependency?,
         recipientInitKeyData: Data,
         recipientInfo: Data,
         epoch: UInt64
@@ -54,6 +56,7 @@ public struct DiPrototypeWelcome: Sendable {
                 diGroupId: diGroupId,
                 joinedMembers: joinedMembers,
                 mlsWelcome: mlsWelcome,
+                dependency: dependency,
                 //todo: fill in this signature
                 signature: .init()
             ),
@@ -113,16 +116,30 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
     }
 
     public func toCBOR(options: SwiftCBOR.CBOROptions) -> SwiftCBOR.CBOR {
-        [
-            .byteString(.init(diGroupId)),
-            joinedMembers.toCBOR(),
-            .byteString(.init(mlsWelcome)),
-            .byteString(.init(signature)),
-        ]
+
+        if let dependency {
+            [
+                .byteString(.init(diGroupId)),
+                joinedMembers.toCBOR(),
+                .byteString(.init(mlsWelcome)),
+                .byteString(.init(signature)),
+                .byteString(.init(dependency.pskSource)),
+                .unsignedInt(dependency.epoch),
+            ]
+        } else {
+            [
+                .byteString(.init(diGroupId)),
+                joinedMembers.toCBOR(),
+                .byteString(.init(mlsWelcome)),
+                .byteString(.init(signature)),
+
+            ]
+        }
+
     }
 
     init(intermediateCbor: [CBOR]) throws {
-        guard intermediateCbor.count == 4 else {
+        guard intermediateCbor.count == 4 || intermediateCbor.count == 6 else {
             throw CBORUsageError.incorrectDecodeType
         }
         guard case .byteString(let diGroupIdCBOR) = intermediateCbor[0] else {
@@ -137,12 +154,32 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
         guard case .byteString(let signature) = intermediateCbor[3] else {
             throw CBORUsageError.incorrectDecodeType
         }
-        self.init(
-            diGroupId: .init(diGroupIdCBOR),
-            joinedMembers: try .init(cborMap: innerMap),
-            mlsWelcome: .init(mlsWelcome),
-            signature: .init(signature)
-        )
+
+        if intermediateCbor.count == 4 {
+            self.init(
+                diGroupId: .init(diGroupIdCBOR),
+                joinedMembers: try .init(cborMap: innerMap),
+                mlsWelcome: .init(mlsWelcome),
+                dependency: nil,
+                signature: .init(signature)
+            )
+        } else if intermediateCbor.count == 6 {
+            guard case .byteString(let dependentId) = intermediateCbor[4] else {
+                throw CBORUsageError.incorrectDecodeType
+            }
+            guard case .unsignedInt(let epoch) = intermediateCbor[5] else {
+                throw CBORUsageError.incorrectDecodeType
+            }
+            self.init(
+                diGroupId: .init(diGroupIdCBOR),
+                joinedMembers: try .init(cborMap: innerMap),
+                mlsWelcome: .init(mlsWelcome),
+                dependency: .init(pskSource: .init(dependentId), epoch: epoch),
+                signature: .init(signature)
+            )
+        } else {
+            throw CBORUsageError.incorrectDecodeType
+        }
     }
 }
 

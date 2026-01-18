@@ -132,7 +132,8 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
 
     public static func create(
         input: SendChannelInputs<C>,
-        identityProvider: DiGroupState<C>.PrototypeSenderView
+        identityProvider: DiGroupState<C>.PrototypeSenderView,
+        dependency: DiMLS.KeyedDependency?
     ) throws -> Archive {
         let (sendingGroupArchive, _welcome, currentEpoch) = try M.SenderGroup.create(
             myCredential: input.myCredential.encoded,
@@ -154,6 +155,7 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
                             diGroupId: input.diGroupID,
                             joinedMembers: input.correspondingRecipientEpoch,
                             mlsWelcome: welcome,
+                            dependency: dependency?.dependency,
                             recipientInitKeyData: initKey,
                             recipientInfo: $0.keyPackage.credential.referenceId,
                             epoch: currentEpoch
@@ -163,11 +165,26 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         )
     }
 
+    //    private struct Added {
+    //        struct NewMember {
+    //            let credential: DiMLS.CredentialedKeyPackage<C>
+    //            let welcome: DiPrototypeWelcome
+    //        }
+    //
+    //        let welcomeMessage: Data
+    //        let newMembers: [NewMember]
+    //    }
+
+    struct NewMember {
+        let credential: DiMLS.CredentialedKeyPackage<C>
+        let welcome: DiPrototypeWelcome
+    }
+
     public func commit(input: DiMLS.CommitInput<C>) throws -> (
         commitMessage: DiPrototypeCommit,
         welcomes: [DiPrototypeWelcome]
     ) {
-        let adding = input.proposals.compactMap(\.adding)
+        let adding = input.localOps.compactMap(\.adding)
 
         //
         //
@@ -186,18 +203,33 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
             authenticating: .init()
         )
 
+        let epoch = currentEpoch()
+        let added: [NewMember] = try {
+            guard let welcomeMessage else {
+                return []
+            }
+
+            return try adding.map { remote in
+                .init(
+                    credential: remote,
+                    welcome: .init(
+                        diGroupId: identityProvider.diGroupState.diGroupId,
+                        joinedMembers: correspondingRecipientEpoch,
+                        mlsWelcome: welcomeMessage,
+                        dependency: nil,
+                        recipientInitKeyData: try M.initKeyDataFrom(keyPackage: remote.keyPackage),
+                        recipientInfo: remote.credential.referenceId,
+                        epoch: epoch
+                    )
+                )
+            }
+        }()
+
         try committed(
             commit: commitMessage,
-            adding: {
-                guard let welcomeMessage else {
-                    return nil
-                }
-
-                return (welcomeMessage, adding)
-            }()
+            adding: added
         )
 
-        let epoch = mlsGroup.currentEpoch()
         let commit = DiPrototypeCommit(
             wireFormat: .init(
                 mlsCommit: commitMessage,
@@ -211,26 +243,13 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
             return (commit, [])
         }
 
-        let welcomes = try adding.map { remote in
-            let initKey = try M.initKeyDataFrom(keyPackage: remote.keyPackage)
-
-            return DiPrototypeWelcome(
-                diGroupId: identityProvider.diGroupState.diGroupId,
-                joinedMembers: correspondingRecipientEpoch,
-                mlsWelcome: welcomeMessage,
-                recipientInitKeyData: initKey,  //todo: fill out
-                recipientInfo: remote.credential.referenceId,
-                epoch: epoch
-            )
-        }
-
-        return (commit, welcomes)
+        return (commit, added.map(\.welcome))
     }
 
     //update the inflight map
     private func committed(
         commit: Data,
-        adding: (Data, [DiMLS.CredentialedKeyPackage<C>])?
+        adding: [NewMember]
     ) throws {
         let diGroupId = identityProvider.diGroupState.diGroupId
 
@@ -244,27 +263,16 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
             )
         }
 
-        if let (welcome, added) = adding {
-            let epoch = currentEpoch()
+        for newMember in adding {
+            assert(
+                inFlightMap[newMember.credential.credential.referenceId] == nil
+            )
+            let initKey = try M.initKeyDataFrom(
+                keyPackage: newMember.credential.keyPackage
+            )
 
-            for newCredential in added {
-                assert(inFlightMap[newCredential.credential.referenceId] == nil)
-                let initKey = try M.initKeyDataFrom(
-                    keyPackage: newCredential.keyPackage
-                )
-
-                inFlightMap[newCredential.credential.referenceId] =
-                    .new(
-                        welcome: .init(
-                            diGroupId: diGroupId,
-                            joinedMembers: correspondingRecipientEpoch,
-                            mlsWelcome: welcome,
-                            recipientInitKeyData: initKey,
-                            recipientInfo: newCredential.credential.referenceId,
-                            epoch: epoch
-                        )
-                    )
-            }
+            inFlightMap[newMember.credential.credential.referenceId] =
+                .new(welcome: newMember.welcome)
         }
     }
 
@@ -336,7 +344,7 @@ extension DiMLS.CommitInput {
     var basicInput: BasicMLSCommitInput {
         get throws {
             .init(
-                proposals: .init(proposals.map(\.basicOperation)),
+                proposals: .init(localOps.map(\.basicOperation)),
                 //todo - need to get the actual bytes
                 dependencies: [],
                 newSenderLeafNode: newSenderLeafNode

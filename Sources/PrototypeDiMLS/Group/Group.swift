@@ -158,7 +158,6 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     public static func create(
         receivedGroup: ProtoWelcomeOutput<C, M>,
         keyPackages: [ReferenceID: Data],
-        //        diMlsWelcome: DiPrototypeWelcome
     ) throws -> Self {
         let (myCredential, sender, recipients) = try M.ReceiveGroup
             .createBundleFrom(receivedGroup: receivedGroup.groupArchive)
@@ -205,7 +204,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
                 )
             ],
             pendingState: .create(),
-            lazySender: LazySendChannel<Sender>.queued
+            lazySender: LazySendChannel<Sender>.queued(nil)
         )
     }
 
@@ -217,7 +216,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
         //then perform own actions if not redundant
         for action in pendingState.pendingLocalOps {
-            result.proposals.insert(action.value)
+            result.localOps.insert(action.value)
         }
 
         //inject causal dependency if needed

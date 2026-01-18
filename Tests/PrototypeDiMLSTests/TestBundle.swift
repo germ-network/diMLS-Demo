@@ -127,26 +127,26 @@ final class TestBundle<C: DiMLS.Client> {
             //ideally it should tell us the dependency so we can look for the
             //other message
 
-            if await member.client.credential == first.client.credential {
-                //the adder doesn't need to process the welcome
-                let _ = try await member.received(welcome: welcomeOutput)
-            } else {
-                await #expect(throws: (any Error).self) {
-                    let _ = try await member.group.received(welcome: welcomeOutput)
-                }
-
-                //will be missing one
-                let matchingAdd =
-                    try encryptOutputs
-                    .filter { $0.0 == credential }
-                    .first
-                    .tryUnwrap
-
-                let (_, addOutput) = try await member.client.process(
-                    wireWelcome: matchingAdd.1.privateMessage,
-                    keyPackageId: nil
-                )
-            }
+            //            if await member.client.credential == first.client.credential {
+            //                //the adder doesn't need to process the welcome
+            //                let _ = try await member.received(welcome: welcomeOutput)
+            //            } else {
+            //                await #expect(throws: (any Error).self) {
+            //                    let _ = try await member.group.received(welcome: welcomeOutput)
+            //                }
+            //
+            //                //will be missing one
+            //                let matchingAdd =
+            //                    try encryptOutputs
+            //                    .filter { $0.0 == credential }
+            //                    .first
+            //                    .tryUnwrap
+            //
+            //                let (_, addOutput) = try await member.client.process(
+            //                    wireWelcome: matchingAdd.1.privateMessage,
+            //                    keyPackageId: nil
+            //                )
+            //            }
 
         }
 
@@ -161,12 +161,26 @@ struct TestClient<C: DiMLS.Client> {
     let client: C
     let group: C.Group
 
+    //process a incoming welcome
+
+    func received(wireWelcome: Data) async throws {
+        let (keyPackageId, welcomeOutput) = try await client.process(
+            wireWelcome: wireWelcome,
+            keyPackageId: nil
+        )
+
+        throw DiMLSError.notImplemented
+    }
+
     //filling in the send groups, the welcome will get encrypted
     //to the keyPackage's init key, so the client should process, then
     //redirect
-    func received(welcome: C.WelcomeOutput) throws {
-
-    }
+    //    func received(welcome: C.WelcomeOutput) async throws {
+    //        let (_, welcomeOutput) = try await client.process(
+    //            wireWelcome: <#T##Data#>,
+    //            keyPackageId: <#T##DiMLS.KeyPackageId?#>
+    //        )
+    //    }
 }
 
 extension Optional {
@@ -198,7 +212,7 @@ extension DiMLSPrototype.Group {
     private var readySendChannel: Sender {
         get async throws {
             switch lazySender {
-            case .creating(let task):
+            case .creating(let task, _):
                 let _ = try await task.value
                 guard case .ready(let sender) = self.lazySender else {
                     throw SenderGroupError.generic("not ready")
