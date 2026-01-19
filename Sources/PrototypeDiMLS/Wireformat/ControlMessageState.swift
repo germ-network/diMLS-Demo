@@ -145,10 +145,10 @@ extension ControlMessageState: Archivable {
     }
 }
 
-extension DiGroupState {
+extension DiMLS.TotalGroup {
     convenience init(
         diWelcome: DiPrototypeWelcome.WireFormat,
-        members: [DiMLS.ReferenceID: DiGroupState.Membership.Archive]
+        members: [DiMLS.ReferenceID: Membership.Archive]
     ) throws {
         try self.init(
             archive: .init(  //use archive format

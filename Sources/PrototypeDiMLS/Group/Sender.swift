@@ -13,7 +13,7 @@ extension DiMLSPrototype.Group {
     public final class Sender {
         let diGroupId: Data
         var mlsGroup: M.SenderGroup
-        let identityProvider: DiGroupState<C>.PrototypeSenderView
+        let identityProvider: DiMLS.TotalGroup<C>.PrototypeSenderView
         //independently of the above, track which remote epoch our
         //members map to (not assumed it's head of the bundle in TotalGroup)
         //this becomes the joinedMembers parameter of the Welcome
@@ -23,7 +23,7 @@ extension DiMLSPrototype.Group {
         public init(
             archive: Archive,
             diGroupId: Data,
-            identityProvider: DiGroupState<C>.PrototypeSenderView
+            identityProvider: DiMLS.TotalGroup<C>.PrototypeSenderView
         ) throws {
             self.diGroupId = diGroupId
             self.mlsGroup = try .init(archive: archive.mlsGroup)
@@ -111,18 +111,18 @@ extension DiMLSPrototype.Group.Sender.InFlight: Archivable {
 
 extension DiMLSPrototype.Group.Sender: SendChannel {
     public static func identityProvider(
-        totalGroup: DiGroupState<C>,
+        totalGroup: DiMLS.TotalGroup<C>,
         sender: C
-    ) -> DiGroupState<C>.PrototypeSenderView {
+    ) -> DiMLS.TotalGroup<C>.PrototypeSenderView {
         .init(
             myReferenceId: sender.referenceId,
-            diGroupState: totalGroup
+            totalGroup: totalGroup
         )
     }
 
     public static func create(
         input: SendChannelInputs<C>,
-        identityProvider: DiGroupState<C>.PrototypeSenderView,
+        identityProvider: DiMLS.TotalGroup<C>.PrototypeSenderView,
         dependency: DiMLS.KeyedDependency?
     ) throws -> Archive {
         let (sendingGroupArchive, _welcome, currentEpoch) = try M.SenderGroup.create(

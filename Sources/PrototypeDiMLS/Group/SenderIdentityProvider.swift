@@ -8,19 +8,22 @@
 import DistributedMLS
 import Foundation
 
-extension DiGroupState {
+extension DiMLS.TotalGroup {
     public final class PrototypeSenderView {
         let myReferenceId: DiMLS.ReferenceID
-        let diGroupState: DiGroupState
+        let diGroupState: DiMLS.TotalGroup<Credential>
 
-        init(myReferenceId: DiMLS.ReferenceID, diGroupState: DiGroupState) {
+        init(
+            myReferenceId: DiMLS.ReferenceID,
+            totalGroup: DiMLS.TotalGroup<Credential>
+        ) {
             self.myReferenceId = myReferenceId
-            self.diGroupState = diGroupState
+            self.diGroupState = totalGroup
         }
     }
 }
 
-extension DiGroupState.PrototypeSenderView: IdentityProviderProtocol {
+extension DiMLS.TotalGroup.PrototypeSenderView: IdentityProviderProtocol {
     public func validateMember(
         signingIdentity: SigningIdentityFfi,
         timestamp: UInt64?,

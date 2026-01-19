@@ -19,7 +19,7 @@ extension DiMLSPrototype {
         //MARK: Membership
         let myReferenceId: DiMLS.ReferenceID
         public nonisolated let diGroupId: Data
-        public var totalGroup: DiGroupState<C>
+        public var totalGroup: DiMLS.TotalGroup<C>
 
         //MARK: remote state
         public var receivers: [ReferenceID: Receiver]
@@ -35,7 +35,7 @@ extension DiMLSPrototype {
         init(
             diGroupId: Data,
             myReferenceId: DiMLS.ReferenceID,
-            totalGroup: DiGroupState<C>,
+            totalGroup: DiMLS.TotalGroup<C>,
             receivers: [ReferenceID: Receiver],
             pendingState: DiMLS.PendingState<C>,
             lazySender: LazySendChannel<Sender>.Archive
@@ -50,13 +50,13 @@ extension DiMLSPrototype {
                 diGroupId: diGroupId,
                 identityProvider: .init(
                     myReferenceId: myReferenceId,
-                    diGroupState: totalGroup
+                    totalGroup: totalGroup
                 )
             )
         }
 
         public init(archive: Archive) throws {
-            let totalGroup = try DiGroupState<C>(archive: archive.totalGroup)
+            let totalGroup = try DiMLS.TotalGroup<C>(archive: archive.totalGroup)
             try self.init(
                 diGroupId: archive.diGroupId,
                 myReferenceId: archive.myReferenceId,
@@ -143,7 +143,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
         let senderCredential = try C(encoded: sender)
 
-        var members = [DiMLS.ReferenceID: DiGroupState<C>.Membership.Archive]()
+        var members = [DiMLS.ReferenceID: DiMLS.TotalGroup<C>.Membership.Archive]()
 
         let joinedMembers = receivedGroup.diWelcome.joinedMembers
 
@@ -231,7 +231,7 @@ extension DiMLSPrototype.Group: Archivable {
     public struct Archive: Sendable, Codable {
         let diGroupId: Data
         let myReferenceId: DiMLS.ReferenceID
-        let totalGroup: DiGroupState<C>.Archive
+        let totalGroup: DiMLS.TotalGroup<C>.Archive
         let receivers: [ReferenceID: Receiver.Archive]
         let pendingState: DiMLS.PendingState<C>.Archive
         let lazySender: LazySendChannel<Sender>.Archive
