@@ -137,7 +137,8 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
     ) throws -> Archive {
         let (sendingGroupArchive, _welcome, currentEpoch) = try M.SenderGroup.create(
             myCredential: input.myCredential.encoded,
-            adding: input.remotes.values.map { $0.keyPackage.keyPackage }
+            adding: input.remotes.values.map { $0.keyPackage.keyPackage },
+            dependency: dependency
         )
 
         let welcome = try _welcome.tryUnwrap
@@ -164,16 +165,6 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
             }
         )
     }
-
-    //    private struct Added {
-    //        struct NewMember {
-    //            let credential: DiMLS.CredentialedKeyPackage<C>
-    //            let welcome: DiPrototypeWelcome
-    //        }
-    //
-    //        let welcomeMessage: Data
-    //        let newMembers: [NewMember]
-    //    }
 
     struct NewMember {
         let credential: DiMLS.CredentialedKeyPackage<C>
@@ -346,7 +337,9 @@ extension DiMLS.CommitInput {
             .init(
                 proposals: .init(localOps.map(\.basicOperation)),
                 //todo - need to get the actual bytes
-                dependencies: [],
+                dependencies: try dependencies.map {
+                    try .init(keyedDependency: $0)
+                },
                 newSenderLeafNode: newSenderLeafNode
             )
         }

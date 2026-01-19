@@ -67,8 +67,6 @@ extension SenderInvitation: Archivable {
 }
 
 extension SenderInvitation {
-    //    public typealias Group = SenderGroup<C, M>
-
     public var currentKeyPackage: (keyPackageId: Data, keyPackageMessage: Data) {
         get throws {
             try mlsInvitation.currentKeyPackage
@@ -79,6 +77,7 @@ extension SenderInvitation {
         mlsWelcome: Data,
         keyPackageId: DiMLS.KeyPackageId?,
         diGroupContext: Data,
+        keyedDependency: DiMLS.KeyedDependency?
     ) throws -> (
         DiMLS.KeyPackageId,
         M.ReceiveGroup.Archive,
@@ -89,7 +88,8 @@ extension SenderInvitation {
             .process(
                 welcome: mlsWelcome,
                 keyPackageId: nil,
-                diGroupContext: diGroupContext
+                diGroupContext: diGroupContext,
+                keyedDependency: keyedDependency
             )
     }
 }

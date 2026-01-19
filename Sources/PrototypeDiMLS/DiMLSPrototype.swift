@@ -91,12 +91,18 @@ extension DiMLSPrototype: DiMLS.Client {
         }
         //how to handle the commit?
 
-        //prototype shadow of the PSK check that should fail
-        if let dependency = diWelcome.dependency {
-            guard knownDependencies.map(\.dependency).contains(dependency) else {
-                throw DiMLSError.expecting(dependency)
+        //prototype shadow of reading the psk id's from the welcome so we
+        //can preload the corresponding psk
+        let keyedDependency: DiMLS.KeyedDependency? = try {
+            guard let dependency = diWelcome.dependency else {
+                return nil
             }
-        }
+            return
+                try knownDependencies
+                .filter { $0.dependency == dependency }
+                .first
+                .tryUnwrap
+        }()
 
         let (_keyPackageId, groupArchive, epoch, dependencyKey) =
             try mainInvitation
@@ -104,7 +110,8 @@ extension DiMLSPrototype: DiMLS.Client {
                 mlsWelcome: diWelcome.mlsWelcome,
                 keyPackageId: keyPackageId,
                 //use the groupId as context
-                diGroupContext: diWelcome.diGroupId
+                diGroupContext: diWelcome.diGroupId,
+                keyedDependency: keyedDependency
             )
         assert(_keyPackageId == keyPackageId)
 

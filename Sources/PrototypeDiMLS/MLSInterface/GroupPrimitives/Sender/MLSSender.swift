@@ -8,6 +8,7 @@
 import Crypto
 import DistributedMLS
 import Foundation
+import SwiftCBOR
 
 public final class SendGroupMLSSender {
     let client: Client
@@ -17,7 +18,8 @@ public final class SendGroupMLSSender {
     //returns the welcome
     public static func create(
         myCredential: Data,
-        adding: [Data]
+        adding: [Data],
+        dependency: DiMLS.KeyedDependency?
     ) throws -> (Archive, welcome: Data?, epoch: UInt64) {
         let remoteMembers =
             try adding
@@ -58,6 +60,13 @@ public final class SendGroupMLSSender {
                 ),
                 nil,
                 mlsGroup.currentEpoch()
+            )
+        }
+
+        if let dependency {
+            try mlsGroup.propose(
+                psk: .init(keyedDependency: dependency),
+                managedStore: newClient.managedStore.preSharedKey
             )
         }
 
@@ -259,6 +268,12 @@ extension SendGroupMLSSender: SenderGroupInterface {
         let addProposals = try mlsGroup.proposeAddMembers(keyPackages: adding)
 
         //insert PSK
+        for dependency in input.dependencies {
+            try mlsGroup.propose(
+                psk: dependency,
+                managedStore: client.managedStore.preSharedKey
+            )
+        }
 
         //update my node if necessary
 
@@ -321,6 +336,17 @@ public struct BasicMLSCommitInput {
     struct IdentifiedPSK {
         let id: Data
         let key: Data
+
+        init(keyedDependency: DiMLS.KeyedDependency) throws {
+            self.id = try mlsEncode(
+                externalPskId:
+                    .init(
+                        keyedDependency.dependency
+                            .encode(options: .init())
+                    )
+            )
+            self.key = keyedDependency.keyData
+        }
     }
     var dependencies: [IdentifiedPSK]
 
@@ -346,5 +372,35 @@ extension DiMLSOperations {
         case .add(let credentialedKeyPackage):
             .add(credentialedKeyPackage.keyPackage)
         }
+    }
+}
+
+extension DiMLS.Dependency: @retroactive CBOREncodable {
+    public func encode(options: SwiftCBOR.CBOROptions) -> [UInt8] {
+        toCBOR(options: options).encode()
+    }
+
+    public func toCBOR(options: SwiftCBOR.CBOROptions) -> SwiftCBOR.CBOR {
+        [
+            .unsignedInt(epoch),
+            .byteString(.init(pskSource)),
+        ]
+    }
+
+    init(cbor: Data) throws {
+        let decoded = try CBOR.decode(.init(cbor))
+        guard case .array(let array) = decoded else {
+            throw CBORUsageError.incorrectDecodeType
+        }
+        guard array.count == 2 else {
+            throw CBORUsageError.incorrectDecodeType
+        }
+        guard case .unsignedInt(let epoch) = array[0] else {
+            throw CBORUsageError.incorrectDecodeType
+        }
+        guard case .byteString(let pskSource) = array[1] else {
+            throw CBORUsageError.incorrectDecodeType
+        }
+        self.init(pskSource: .init(pskSource), epoch: epoch)
     }
 }

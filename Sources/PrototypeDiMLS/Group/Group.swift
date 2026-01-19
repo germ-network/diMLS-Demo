@@ -130,7 +130,11 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
         myCredential: C
     ) throws -> Self {
         let (archive, welcome, epoch) = try M.SenderGroup
-            .create(myCredential: myCredential.encoded, adding: [])
+            .create(
+                myCredential: myCredential.encoded,
+                adding: [],
+                dependency: nil
+            )
         assert(welcome == nil)
 
         return try .init(

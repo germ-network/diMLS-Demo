@@ -113,6 +113,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
         welcome: Data,
         keyPackageId: DiMLS.KeyPackageId?,
         diGroupContext: Data,
+        keyedDependency: DiMLS.KeyedDependency?
     ) throws -> (
         DiMLS.KeyPackageId,
         MlsRsReceiveGroup.Archive,
@@ -124,7 +125,8 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
                 welcome: welcome,
                 keyPackageId: keyPackageId,
                 privateKeyPackage: try privateKeyPackages[keyPackageId].tryUnwrap,
-                diGroupContext: diGroupContext
+                diGroupContext: diGroupContext,
+                keyedDependency: keyedDependency
             )
 
             return (keyPackageId, groupArchive, epoch, dependencyKey)
@@ -135,7 +137,8 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
                         welcome: welcome,
                         keyPackageId: key,
                         privateKeyPackage: value,
-                        diGroupContext: diGroupContext
+                        diGroupContext: diGroupContext,
+                        keyedDependency: keyedDependency
                     )
                     return (key, groupArchive, epoch, dependencyKey)
                 } catch {
@@ -151,7 +154,8 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
         welcome: Data,
         keyPackageId: DiMLS.KeyPackageId,
         privateKeyPackage: PrivateKeyPackage,
-        diGroupContext: Data
+        diGroupContext: Data,
+        keyedDependency: DiMLS.KeyedDependency?
     ) throws -> (
         MlsRsReceiveGroup.Archive,
         DiMLS.EpochID,
@@ -163,6 +167,16 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
             groupState: nil,
             identityProvider: PermissiveIdentityProvider()
         )
+
+        if let keyedDependency {
+            let basicDependency = try BasicMLSCommitInput.IdentifiedPSK(
+                keyedDependency: keyedDependency
+            )
+            try client.managedStore.preSharedKey.insert(
+                keyId: basicDependency.id,
+                key: basicDependency.key
+            )
+        }
 
         let group = try client.mlsClient
             .joinGroup(welcomeMessage: try .init(bytes: welcome))
