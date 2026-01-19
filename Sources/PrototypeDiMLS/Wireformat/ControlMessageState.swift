@@ -152,7 +152,7 @@ extension DiGroupState {
     ) throws {
         try self.init(
             archive: .init(  //use archive format
-                diGroupId: diWelcome.diGroupId,
+//                diGroupId: diWelcome.diGroupId,
                 members: members,
             )
         )

@@ -178,6 +178,8 @@ struct TestClient<C: DiMLS.Client> {
             keyPackageId: nil,
             knownDependencies: knownDependencies
         )
+        
+        assert(welcomeOutput.diGroupId == group.diGroupId)
 
         throw DiMLSError.notImplemented
     }

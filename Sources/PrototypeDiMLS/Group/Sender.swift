@@ -11,6 +11,7 @@ import Foundation
 
 extension DiMLSPrototype.Group {
     public final class Sender {
+        let diGroupId: Data
         var mlsGroup: M.SenderGroup
         let identityProvider: DiGroupState<C>.PrototypeSenderView
         //independently of the above, track which remote epoch our
@@ -19,29 +20,18 @@ extension DiMLSPrototype.Group {
         var correspondingRecipientEpoch: [DiMLS.ReferenceID: UInt64]
         var inFlightMap: [DiMLS.ReferenceID: InFlight]
 
-        private init(
-            mlsGroup: M.SenderGroup,
-            identityProvider: DiGroupState<C>.PrototypeSenderView,
-            correspondingRecipientEpoch: [DiMLS.ReferenceID: UInt64],
-            inFlightMap: [DiMLS.ReferenceID: InFlight]
-        ) {
-            self.mlsGroup = mlsGroup
-            self.identityProvider = identityProvider
-            self.correspondingRecipientEpoch = correspondingRecipientEpoch
-            self.inFlightMap = inFlightMap
-        }
-
         public init(
             archive: Archive,
+            diGroupId: Data,
             identityProvider: DiGroupState<C>.PrototypeSenderView
         ) throws {
+            self.diGroupId = diGroupId
             self.mlsGroup = try .init(archive: archive.mlsGroup)
             self.identityProvider = identityProvider
             self.correspondingRecipientEpoch = archive.correspondingRecipientEpoch
             self.inFlightMap = try archive.inFlight
                 .mapValues { try .init(archive: $0) }
         }
-
     }
 }
 
@@ -204,7 +194,7 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
                 .init(
                     credential: remote,
                     welcome: .init(
-                        diGroupId: identityProvider.diGroupState.diGroupId,
+                        diGroupId: diGroupId,
                         joinedMembers: correspondingRecipientEpoch,
                         mlsWelcome: welcomeMessage,
                         dependency: nil,
@@ -230,10 +220,6 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
             epoch: epoch
         )
 
-        guard let welcomeMessage else {
-            return (commit, [])
-        }
-
         return (commit, added.map(\.welcome))
     }
 
@@ -242,8 +228,6 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         commit: Data,
         adding: [NewMember]
     ) throws {
-        let diGroupId = identityProvider.diGroupState.diGroupId
-
         for remote in inFlightMap.values {
             try remote.committed(
                 commit: commit,
