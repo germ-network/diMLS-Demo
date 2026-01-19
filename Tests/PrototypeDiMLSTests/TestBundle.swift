@@ -11,17 +11,17 @@ import Testing
 
 @testable import PrototypeDiMLS
 
-final class TestBundle<C: DiMLS.Client> {
-    var members: [DiMLS.ReferenceID: TestClient<C>]
+final class TestBundle<Client: DiMLS.Client> {
+    var members: [DiMLS.ReferenceID: TestClient<Client>]
 
     //cache
-    private var keyPackages: [DiMLS.ReferenceID: DiMLS.CredentialedKeyPackage<C.Credential>] = [:]
+    private var keyPackages: [DiMLS.ReferenceID: DiMLS.CredentialedKeyPackage<Client.Credential>] = [:]
 
-    private let mockCredentialFactory: (() -> C.Credential)
+    private let mockCredentialFactory: (() -> Client.Credential)
 
     static func create(
-        mockCredentialFactory: @escaping (() -> C.Credential)
-    ) async throws -> (TestBundle, TestClient<C>) {
+        mockCredentialFactory: @escaping (() -> Client.Credential)
+    ) async throws -> (TestBundle, TestClient<Client>) {
         let bundle = try await TestBundle(mockCredentialFactory: mockCredentialFactory)
 
         return (
@@ -30,10 +30,10 @@ final class TestBundle<C: DiMLS.Client> {
         )
     }
 
-    private init(mockCredentialFactory: @escaping (() -> C.Credential)) async throws {
+    private init(mockCredentialFactory: @escaping (() -> Client.Credential)) async throws {
         self.mockCredentialFactory = mockCredentialFactory
         let credential = mockCredentialFactory()
-        let firstMember = try C.create(credential: credential)
+        let firstMember = try Client.create(credential: credential)
         let group = try await firstMember.createGroup(diGroupId: nil)
 
         let (_, keyPackage) = try await firstMember.currentKeyPackage
@@ -46,10 +46,10 @@ final class TestBundle<C: DiMLS.Client> {
     //for bootstrap purposes, first member adds and ensures
     //new send group is setup and received by everyone
     func addMember(
-        credential: C.Credential? = nil
-    ) async throws -> TestClient<C> {
+        credential: Client.Credential? = nil
+    ) async throws -> TestClient<Client> {
         let newCredential = credential ?? mockCredentialFactory()
-        let newClient = try C.create(credential: newCredential)
+        let newClient = try Client.create(credential: newCredential)
 
         let (newKpkgId, newKeyPackage) = try await newClient.currentKeyPackage
 
@@ -89,14 +89,14 @@ final class TestBundle<C: DiMLS.Client> {
         let needsSetup = await newDiGroup.needsSendChannelSetup
         assert(needsSetup)
 
-        var joined: [C.Credential: Data] = [:]
+        var joined: [Client.Credential: Data] = [:]
         for client in members.values {
             await joined[client.client.credential] = try client.client.currentKeyPackage.keyPackage
                 .keyPackage
         }
 
         //for now, the whole bundle is joined
-        let bootstrap = BootstrapKeypackages<C.Credential>(
+        let bootstrap = BootstrapKeypackages<Client.Credential>(
             joined: joined,
             invited: [:]
         )
