@@ -70,14 +70,14 @@ extension DiGroupState.PrototypeSenderView: IdentityProviderProtocol {
 
         let membership = try diGroupState.members[referenceId].tryUnwrap
         //if not joined, accept any credential
-        guard !membership.epochs.isEmpty else {
+        switch membership {
+        case .invited:  //allow any
             return
-        }
-
-        let credentials = membership.epochs.map(\.credential)
-
-        guard credentials.contains(credential) else {
-            throw MLSWrapperError.notMember
+        case .claimed(let epochs):
+            let credentials = epochs.map(\.credential)
+            guard credentials.contains(credential) else {
+                throw MLSWrapperError.notMember
+            }
         }
     }
 }

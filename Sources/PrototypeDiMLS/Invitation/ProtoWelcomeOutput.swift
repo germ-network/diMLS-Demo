@@ -10,6 +10,7 @@ import Foundation
 
 public struct ProtoWelcomeOutput<C: DiMLSCredential, M: SendGroupMLSInterface> {
     let diWelcome: DiPrototypeWelcome.WireFormat
+    let sender: C
     let groupArchive: M.ReceiveGroup.Archive
     let welcomeEpoch: DiMLS.EpochID
     let appPrivateMessage: Data?  //still needs to be run through the synch ratchet

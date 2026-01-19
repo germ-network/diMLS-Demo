@@ -178,10 +178,10 @@ struct TestClient<C: DiMLS.Client> {
             keyPackageId: nil,
             knownDependencies: knownDependencies
         )
-        
+
         assert(welcomeOutput.diGroupId == group.diGroupId)
 
-        throw DiMLSError.notImplemented
+        try await group.received(welcome: welcomeOutput)
     }
 
     //filling in the send groups, the welcome will get encrypted

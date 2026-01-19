@@ -137,6 +137,7 @@ extension DiMLSPrototype: DiMLS.Client {
             keyPackageId,
             .init(
                 diWelcome: diWelcome,
+                sender: try .init(encoded: groupArchive.sender),
                 groupArchive: groupArchive,
                 welcomeEpoch: epoch,
                 appPrivateMessage: appMessage,

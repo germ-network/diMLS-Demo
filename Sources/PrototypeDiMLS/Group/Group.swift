@@ -78,7 +78,23 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     public typealias Credential = C
 
     public func received(welcome: ProtoWelcomeOutput<C, M>) throws {
+        //we only successfully process the welcome if we already had the
+        //epoch it depended on
+
+        //should check the welcome fills a gap in our total group
+        try totalGroup.readyToWelcome(credential: welcome.sender)
+
+        //then fill it
+
         throw SenderGroupError.notImplemented
+    }
+
+    private func readyToWelcome(credential: Credential) throws {
+        try totalGroup.readyToWelcome(credential: credential)
+
+        guard receivers[credential.referenceId] == nil else {
+            throw DiMLSError.duplicateMember
+        }
     }
 
     public typealias WelcomeOutput = ProtoWelcomeOutput<C, M>
@@ -116,17 +132,19 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
         assert(welcome == nil)
 
         return try .init(
-            diGroupId: diGroupId ?? SymmetricKey(
-                size: .bits256
-            ).dataRepresentation,
+            diGroupId: diGroupId
+                ?? SymmetricKey(
+                    size: .bits256
+                ).dataRepresentation,
             myReferenceId: myCredential.referenceId,
             totalGroup: .init(
                 archive: .init(
                     members: [
-                        myCredential.referenceId: .init(
-                            referenceId: myCredential.referenceId,
-                            epochs: [.init(epoch: epoch, credential: myCredential.encoded)]
-                        )
+                        myCredential.referenceId:
+                            .create(
+                                credential: myCredential.encoded,
+                                epoch: epoch
+                            )
                     ]
                 )
             ),
@@ -151,7 +169,6 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
         members[senderCredential.referenceId] =
             .create(
-                referenceId: senderCredential.referenceId,
                 credential: senderCredential.encoded,
                 epoch: receivedGroup.welcomeEpoch
             )
@@ -162,13 +179,12 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
             if let epoch = joinedMembers[credential.referenceId] {
                 members[credential.referenceId] =
                     .create(
-                        referenceId: credential.referenceId,
                         credential: credential.encoded,
                         epoch: epoch
                     )
             } else {
-                members[credential.referenceId] =
-                    .create(referenceId: credential.referenceId)
+                let keyedDependency = try receivedGroup.keyedDependency.tryUnwrap
+                members[credential.referenceId] = .invited([keyedDependency])
             }
         }
 
