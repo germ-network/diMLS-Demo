@@ -14,8 +14,8 @@ extension GroupFfi {
         label: Data,
         context: Data,
     ) throws -> SymmetricKey {
-        guard width > 32 else {
-            throw SenderGroupError.generic("disallowed")
+        guard width >= 32 else {
+            throw SenderGroupError.generic("too few bytes of entropy")
         }
         return .init(
             data: try exportSecret(

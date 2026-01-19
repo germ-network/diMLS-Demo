@@ -59,11 +59,13 @@ public protocol SendGroupInvitation: Archivable {
     //an existing bundle
     func process(
         welcome: Data,
-        keyPackageId: DiMLS.KeyPackageId?
+        keyPackageId: DiMLS.KeyPackageId?,
+        diGroupContext: Data,
     ) throws -> (
         DiMLS.KeyPackageId,
         ReceiveGroup.Archive,
-        DiMLS.EpochID
+        DiMLS.EpochID,
+        Data  //dependency key
     )
 }
 

@@ -204,7 +204,8 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
                 )
             ],
             pendingState: .create(),
-            lazySender: LazySendChannel<Sender>.queued(nil)
+            lazySender: LazySendChannel<Sender>
+                .queued(receivedGroup.keyedDependency)
         )
     }
 

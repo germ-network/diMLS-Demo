@@ -70,9 +70,15 @@ final class TestBundle<C: DiMLS.Client> {
         //new member starts receiving
         let (_, welcomeOutput) = try await newClient.process(
             wireWelcome: encryptOutput.privateMessage,
-            keyPackageId: newKpkgId
+            keyPackageId: newKpkgId,
+            knownDependencies: []
         )
 
+        //this was the initial add, so expect it to generate a dependency
+        let dependency = try #require(welcomeOutput.keyedDependency)
+
+        //as the first non-dependent add for this diGroup, the client creates
+        //a new diGroup to handle this.
         let newDiGroup = try await newClient.create(
             receivedGroup: welcomeOutput,
             keyPackages: keyPackages.mapValues(\.keyPackage),
@@ -115,9 +121,9 @@ final class TestBundle<C: DiMLS.Client> {
         for (credential, channel) in joinOutput {
             let member = try members[credential.referenceId].tryUnwrap
 
-            let (keyPackageId, welcomeOutput) = try await member.client.process(
+            try await member.received(
                 wireWelcome: channel.privateMessage,
-                keyPackageId: nil
+                knownDependencies: [dependency],
             )
 
             //member should be able to determine that a group exists for
@@ -163,10 +169,14 @@ struct TestClient<C: DiMLS.Client> {
 
     //process a incoming welcome
 
-    func received(wireWelcome: Data) async throws {
+    func received(
+        wireWelcome: Data,
+        knownDependencies: [DiMLS.KeyedDependency]
+    ) async throws {
         let (keyPackageId, welcomeOutput) = try await client.process(
             wireWelcome: wireWelcome,
-            keyPackageId: nil
+            keyPackageId: nil,
+            knownDependencies: knownDependencies
         )
 
         throw DiMLSError.notImplemented

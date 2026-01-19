@@ -67,6 +67,12 @@ struct Test {
         #expect(wireFormat.diGroupId == welcome.diGroupId)
         #expect(wireFormat.mlsWelcome == welcome.mlsWelcome)
         #expect(wireFormat.signature == welcome.signature)
+
+        if let dependency {
+            let decoded = try #require(wireFormat.dependency)
+            #expect(decoded.epoch == dependency.epoch)
+            #expect(decoded.pskSource == dependency.pskSource)
+        }
     }
 
     @Test func testStapledMessage() throws {

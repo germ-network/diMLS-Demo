@@ -1,5 +1,5 @@
 {
-  "originHash" : "ab83b88a64638774af4279fb142532c6eac9c8de9144b9c97da06b3df8571c9b",
+  "originHash" : "bbe29f15198417469b83d589e0ed8aaa863ca51cd716901dcd59d4b51bf37164",
   "pins" : [
     {
       "identity" : "distributedmls",
@@ -7,7 +7,7 @@
       "location" : "https://github.com/germ-network/DistributedMLS.git",
       "state" : {
         "branch" : "mark/buildout",
-        "revision" : "17cbf1b2ef11e2f81d2c741d2115f65740587a3f"
+        "revision" : "7566c07d94d72d62bda9c34ddfdf16f632dc7b83"
       }
     },
     {

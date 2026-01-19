@@ -73,7 +73,8 @@ extension DiMLSPrototype: DiMLS.Client {
 
     public func process(
         wireWelcome: Data,
-        keyPackageId: DiMLS.KeyPackageId?
+        keyPackageId: DiMLS.KeyPackageId?,
+        knownDependencies: [DiMLS.KeyedDependency]
     ) throws -> (DiMLS.KeyPackageId, ProtoWelcomeOutput<C, M>) {
         //header decrypt
         let (keyPackageId, headerDecrypted) = try initDecrypt(
@@ -90,13 +91,40 @@ extension DiMLSPrototype: DiMLS.Client {
         }
         //how to handle the commit?
 
-        let (_keyPackageId, groupArchive, epoch) =
+        //prototype shadow of the PSK check that should fail
+        if let dependency = diWelcome.dependency {
+            guard knownDependencies.map(\.dependency).contains(dependency) else {
+                throw DiMLSError.expecting(dependency)
+            }
+        }
+
+        let (_keyPackageId, groupArchive, epoch, dependencyKey) =
             try mainInvitation
             .process(
                 mlsWelcome: diWelcome.mlsWelcome,
-                keyPackageId: keyPackageId
+                keyPackageId: keyPackageId,
+                //use the groupId as context
+                diGroupContext: diWelcome.diGroupId
             )
         assert(_keyPackageId == keyPackageId)
+
+        let nextDependency: DiMLS.KeyedDependency? = try {
+            //if this welcome is not dependent on an add, it is the basis for
+            //a dependency
+            guard diWelcome.dependency == nil else {
+                return nil
+            }
+
+            let senderCredential = try Credential(encoded: groupArchive.sender)
+
+            return .init(
+                dependency: .init(
+                    pskSource: senderCredential.referenceId,
+                    epoch: epoch
+                ),
+                keyData: dependencyKey
+            )
+        }()
 
         return (
             keyPackageId,
@@ -104,7 +132,8 @@ extension DiMLSPrototype: DiMLS.Client {
                 diWelcome: diWelcome,
                 groupArchive: groupArchive,
                 welcomeEpoch: epoch,
-                appPrivateMessage: appMessage
+                appPrivateMessage: appMessage,
+                keyedDependency: nextDependency
             )
         )
     }

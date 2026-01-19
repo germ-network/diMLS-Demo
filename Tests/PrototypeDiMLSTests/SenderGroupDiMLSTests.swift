@@ -57,7 +57,8 @@ struct SendGroupTest {
         //MARK: Bob group setup
         let (usedKeyPackage, welcomeOutput) = try await bob.process(
             wireWelcome: bobQueue.privateMessage,
-            keyPackageId: nil
+            keyPackageId: nil,
+            knownDependencies: []
         )
 
         //we don't allow the application to proceed unless they can
