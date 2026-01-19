@@ -179,8 +179,6 @@ struct TestClient<C: DiMLS.Client> {
             knownDependencies: knownDependencies
         )
 
-        assert(welcomeOutput.diGroupId == group.diGroupId)
-
         try await group.received(welcome: welcomeOutput)
     }
 

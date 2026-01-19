@@ -29,7 +29,12 @@ extension DiMLSPrototype.Group {
 }
 
 extension DiMLSPrototype.Group.Receiver: ReceiveChannel {
+    public typealias WelcomeOutput = ProtoWelcomeOutput<C, M>
 
+    public static func create(welcome: ProtoWelcomeOutput<C, M>) throws -> Self {
+        //TODO: check the received group parameters
+        try .init(newGroupArchive: welcome.groupArchive)
+    }
 }
 
 extension DiMLSPrototype.Group.Receiver: Archivable {

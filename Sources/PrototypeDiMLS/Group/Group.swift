@@ -77,26 +77,6 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
     public typealias Credential = C
 
-    public func received(welcome: ProtoWelcomeOutput<C, M>) throws {
-        //we only successfully process the welcome if we already had the
-        //epoch it depended on
-
-        //should check the welcome fills a gap in our total group
-        try totalGroup.readyToWelcome(credential: welcome.sender)
-
-        //then fill it
-
-        throw SenderGroupError.notImplemented
-    }
-
-    private func readyToWelcome(credential: Credential) throws {
-        try totalGroup.readyToWelcome(credential: credential)
-
-        guard receivers[credential.referenceId] == nil else {
-            throw DiMLSError.duplicateMember
-        }
-    }
-
     public typealias WelcomeOutput = ProtoWelcomeOutput<C, M>
 
     public func stageAdd(member: DiMLS.CredentialedKeyPackage<C>) throws {
