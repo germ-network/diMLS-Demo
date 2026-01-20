@@ -43,6 +43,10 @@ extension DiMLSPrototype.Group.Receiver: ReceiveChannel {
         //TODO: check the received group parameters
         try .init(newGroupArchive: welcome.groupArchive)
     }
+
+    public func decrypt(messageData: Data) throws -> DiMLS.AppPlaintext {
+        try decrypt(message: M.parse(wireFormat: messageData))
+    }
 }
 
 extension DiMLSPrototype.Group.Receiver: Archivable {

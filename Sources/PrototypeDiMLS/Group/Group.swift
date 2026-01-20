@@ -107,7 +107,9 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
             .decrypt(message: message)
     }
 
-    public func received(ciphertext: Data) throws -> DistributedMLS.DiMLS.DecryptOutput {
+    public func received(
+        ciphertext: Data
+    ) throws -> DistributedMLS.DiMLS.DecryptOutput {
         throw DiMLSError.notImplemented
     }
 
@@ -206,7 +208,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
         //then perform own actions if not redundant
         for action in pendingState.pendingLocalOps {
-            result.localOps.insert(action.value)
+            result.localOps.insert(action)
         }
 
         //inject causal dependency if needed
@@ -217,26 +219,6 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
         return result
     }
-
-    //    public func encrypt(
-    //        plaintext: Data,
-    //        authenticating: Data
-    //    ) throws -> DiMLS.PrivateMessage<C> {
-    //        let commitEffect = try commitIfNecessary()
-    //
-    //        let encrypted = try lazySendingGroup().encrypt(
-    //            plaintext: plaintext,
-    //            authenticating: authenticating,
-    //        )
-    //
-    //        return .init(
-    //            body: encrypted,
-    //            epoch: try lazySendingGroup().currentEpoch(),
-    //            sender: myCredential,
-    //            addressees: try lazySendingGroup().recipients()
-    //                .map { try .init(encoded: $0) }
-    //        )
-    //    }
 }
 
 extension DiMLSPrototype.Group: Archivable {

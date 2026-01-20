@@ -255,9 +255,9 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         mlsGroup.currentEpoch()
     }
 
-    public func encrypt(plaintext: Data, authenticating: Data) throws -> [(
-        Credential, DiMLS.EncryptOutput
-    )] {
+    public func encrypt(plaintext: Data, authenticating: Data) throws -> [
+        Credential: DiMLS.EncryptOutput
+    ] {
         let privateMessage =
             try mlsGroup
             .encrypt(plaintext: plaintext, authenticating: authenticating)
@@ -265,8 +265,8 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
 
         return try mlsGroup.recipients()
             .map { try Credential(encoded: $0) }
-            .map {
-                let inFlight = try (inFlightMap[$0.referenceId]).tryUnwrap
+            .reduce(into: [:]) { result, credential in
+                let inFlight = try (inFlightMap[credential.referenceId]).tryUnwrap
 
                 let stapled = StapledMessage(
                     appMessage: privateMessage,
@@ -278,14 +278,12 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
                     interface: M.self
                 )
 
-                return (
-                    $0,
+                result[credential] =
                     .init(
                         privateMessage: headerEncrypted,  //todo: staple and header encrypt
                         epoch: epoch,
                         additionalCommits: inFlight.previous
                     )
-                )
             }
 
     }

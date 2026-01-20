@@ -22,7 +22,7 @@ struct AddOpsTests {
     //getting follow welcome before the initial welcome
     @Test func testFollowWelcome() async throws {
         let bob = try await bundle.addMember()
-
+        let chris = try await bundle.addMember()
     }
 
     //Alice forms group with Bob and Chris.

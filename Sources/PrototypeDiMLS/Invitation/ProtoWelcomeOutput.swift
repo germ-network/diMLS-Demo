@@ -28,4 +28,13 @@ extension ProtoWelcomeOutput: WelcomeOutputInterface {
             try C(encoded: groupArchive.sender).referenceId
         }
     }
+    
+    public var membershipEpoch: DiMLS.TotalGroup<C>.Membership.Epoch {
+        get throws {
+            .init(
+                epoch: welcomeEpoch,
+                credential: try C(encoded: groupArchive.sender)
+            )
+        }
+    }
 }

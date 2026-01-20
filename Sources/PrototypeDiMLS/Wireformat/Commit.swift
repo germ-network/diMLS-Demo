@@ -5,6 +5,7 @@
 //  Created by Mark @ Germ on 1/2/26.
 //
 
+import Crypto
 import DistributedMLS
 import Foundation
 import SwiftCBOR
@@ -15,7 +16,8 @@ public struct DiPrototypeCommit: Sendable, Codable {
     public let epoch: UInt64
 
     func headerEncrypt(privateMessage: Data) throws -> Data {
-        throw PrototypeDiGroupError.notImplemented
+        let symmetricKey = SymmetricKey(data: headerKeyData)
+        return try ChaChaPoly.seal(privateMessage, using: symmetricKey).combined
     }
 }
 
