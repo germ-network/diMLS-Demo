@@ -74,14 +74,13 @@ extension DiMLSPrototype {
 }
 
 extension DiMLSPrototype.Group: DiMLS.DiGroup {
-
     public typealias Credential = C
 
     public typealias WelcomeOutput = ProtoWelcomeOutput<C, M>
 
     public func stageAdd(member: DiMLS.CredentialedKeyPackage<C>) throws {
         guard totalGroup.canAdd(member.credential.referenceId) else {
-            throw SenderGroupError.unsupported
+            throw PrototypeDiGroupError.unsupported
         }
         try pendingState.stageAdd(member: member)
 
@@ -91,13 +90,26 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     //
     //    }
     //
-    //    public func receive(ciphertext: Data, from: C) throws -> DiMLS.DecryptOutput {
-    //        throw SenderGroupError.notImplemented
-    //    }
-    //
-    //    public func inFlightFor(remote: C) throws -> [Data] {
-    //        throw SenderGroupError.notImplemented
-    //    }
+
+    public func received(privateMessage: Data) throws -> DiMLS.AppPlaintext {
+        let message = try M.parse(wireFormat: privateMessage)
+        guard
+            message
+                .privateMessageContentType() == PrivateMessageContentType.application.rawValue
+        else {
+            throw PrototypeDiGroupError.generic("incorrect message type")
+        }
+        let messageGroupId = try message.groupId().tryUnwrap
+
+        return try receivers.values
+            .filter { $0.groupId == messageGroupId }
+            .expectOne
+            .decrypt(message: message)
+    }
+
+    public func received(ciphertext: Data) throws -> DistributedMLS.DiMLS.DecryptOutput {
+        throw DiMLSError.notImplemented
+    }
 
     static func create(
         diGroupId: Data?,

@@ -10,7 +10,7 @@ import Foundation
 
 extension DiMLSPrototype.Group {
     public final class Receiver {
-        let group: M.ReceiveGroup
+        private let group: M.ReceiveGroup
 
         private init(group: M.ReceiveGroup) {
             self.group = group
@@ -24,6 +24,14 @@ extension DiMLSPrototype.Group {
 
         public convenience init(archive: Archive) throws {
             self.init(group: try .init(archive: archive.mlsGroup))
+        }
+
+        var groupId: Data {
+            group.groupId
+        }
+
+        func decrypt(message: M.ReceiveGroup.MlsMessage) throws -> DiMLS.AppPlaintext {
+            try group.decrypt(appMessage: message)
         }
     }
 }

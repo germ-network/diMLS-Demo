@@ -9,7 +9,7 @@ import Crypto
 import DistributedMLS
 import Foundation
 
-public enum MlsRsSendGroup: SendGroupMLSInterface {
+public enum MlsRsSendGroup: MLSInterface {
     public typealias Invitation = MlsRsSendGroupInvitation
     public typealias ReceiveGroup = MlsRsReceiveGroup
     public typealias SenderGroup = SendGroupMLSSender
@@ -61,11 +61,19 @@ public enum MlsRsSendGroup: SendGroupMLSInterface {
 
         return try hpkeRecipient.open(combinedHPKE.cipherText)
     }
+
+    public static func parse(wireFormat: Data) throws -> MessageFfi {
+        try .init(bytes: wireFormat)
+    }
 }
 
 public final class MlsRsReceiveGroup: ReceiveGroupInterface {
     let client: MLSClientWrapper
     let group: GroupFfi
+
+    public var groupId: Data {
+        group.groupId()
+    }
 
     public struct Archive: ReceiveGroupArchive {
         let client: MLSClientWrapper.Archive
@@ -123,6 +131,34 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
             receivedGroup.sender,
             receivedGroup.recipients
         )
+    }
+
+    public func decrypt(appMessage: MessageFfi) throws -> DiMLS.AppPlaintext {
+        assert(
+            appMessage.privateMessageContentType()
+                == PrivateMessageContentType
+                .application.rawValue)
+
+        let result = try group.processIncomingMessage(message: appMessage)
+
+        guard case .applicationMessage(let sender, let data, let authenticatedData) = result else {
+            throw PrototypeDiGroupError.generic("incorrect decrypt type")
+        }
+
+        //should only be from the sender
+        let assignedSender = try group.memberAtIndex(index: 0)
+            .tryUnwrap
+            .getSigningIdentity()
+        guard
+            try assignedSender
+                .basicCredential().tryUnwrap
+                == sender
+                .basicCredential()
+        else {
+            throw PrototypeDiGroupError.generic("not assigned sender")
+        }
+
+        return .init(application: data, authenticating: authenticatedData)
     }
 }
 

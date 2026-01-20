@@ -7,7 +7,7 @@
 
 import Foundation
 
-public enum SenderGroupError: Error {
+public enum PrototypeDiGroupError: Error {
     case unsupported
     case notImplemented
     case duplicateCredentialRestore
@@ -23,7 +23,7 @@ public enum SenderGroupError: Error {
     case generic(String)
 }
 
-extension SenderGroupError: LocalizedError {
+extension PrototypeDiGroupError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .unsupported: "Unsupported"

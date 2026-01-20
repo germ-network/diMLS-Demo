@@ -38,7 +38,7 @@ public enum ControlMessageState: Sendable {
         }
     }
 
-    func headerEncrypt<M: SendGroupMLSInterface>(
+    func headerEncrypt<M: MLSInterface>(
         privateMessage: Data,
         interface: M.Type
     ) throws -> Data {

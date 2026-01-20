@@ -106,7 +106,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
                 return (key, plaintext)
             }
         }
-        throw SenderGroupError.decryptFallthrough
+        throw PrototypeDiGroupError.decryptFallthrough
     }
 
     public func process(
@@ -146,7 +146,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
                         "Skipped joining group because \(error.localizedDescription)")
                 }
             }
-            throw SenderGroupError.decryptFallthrough
+            throw PrototypeDiGroupError.decryptFallthrough
         }
     }
 
@@ -191,7 +191,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
 
         let recipients = Set(members.filter { $0 != sender })
         guard recipients.count + 1 == members.count else {
-            throw SenderGroupError.unsupported
+            throw PrototypeDiGroupError.unsupported
         }
 
         let archive = MlsRsReceiveGroup.Archive(

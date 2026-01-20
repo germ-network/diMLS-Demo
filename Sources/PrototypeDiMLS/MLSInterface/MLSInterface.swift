@@ -12,7 +12,7 @@ import Foundation
 ///Define out a family of interfaces to abstract out the MLS implementation
 ///Only basic credentials and doesn't need to understand the higher credential system
 
-public protocol SendGroupMLSInterface {
+public protocol MLSInterface {
     associatedtype Invitation: SendGroupInvitation where Invitation.ReceiveGroup == ReceiveGroup
     associatedtype SenderGroup: SenderGroupInterface
     associatedtype ReceiveGroup: ReceiveGroupInterface
@@ -33,6 +33,8 @@ public protocol SendGroupMLSInterface {
         privateKeyData: Data,
         context: Data,
     ) throws -> Data
+
+    static func parse(wireFormat: Data) throws -> ReceiveGroup.MlsMessage
 }
 
 public protocol SendGroupInvitation: Archivable {
@@ -104,6 +106,7 @@ public protocol SenderGroupInterface {
 
 public protocol ReceiveGroupInterface {
     associatedtype Archive: ReceiveGroupArchive
+    associatedtype MlsMessage: MlsMessageInterface
     init(archive: Archive) throws
     var archive: Archive { get throws }
 
@@ -112,6 +115,10 @@ public protocol ReceiveGroupInterface {
         sender: Data,
         recipients: Set<Data>  //encoded credential
     )
+
+    var groupId: Data { get }
+
+    func decrypt(appMessage: MlsMessage) throws -> DiMLS.AppPlaintext
 }
 
 public protocol ReceiveGroupArchive: Sendable, Codable {

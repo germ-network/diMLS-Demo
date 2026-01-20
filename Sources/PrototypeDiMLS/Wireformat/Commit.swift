@@ -15,7 +15,7 @@ public struct DiPrototypeCommit: Sendable, Codable {
     public let epoch: UInt64
 
     func headerEncrypt(privateMessage: Data) throws -> Data {
-        throw SenderGroupError.notImplemented
+        throw PrototypeDiGroupError.notImplemented
     }
 }
 

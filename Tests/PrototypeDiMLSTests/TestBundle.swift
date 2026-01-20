@@ -15,7 +15,8 @@ final class TestBundle<Client: DiMLS.Client> {
     var members: [DiMLS.ReferenceID: TestClient<Client>]
 
     //cache
-    private var keyPackages: [DiMLS.ReferenceID: DiMLS.CredentialedKeyPackage<Client.Credential>] = [:]
+    private var keyPackages: [DiMLS.ReferenceID: DiMLS.CredentialedKeyPackage<Client.Credential>] =
+        [:]
 
     private let mockCredentialFactory: (() -> Client.Credential)
 
@@ -57,8 +58,9 @@ final class TestBundle<Client: DiMLS.Client> {
         let first = try members.values.first.tryUnwrap
         try await first.group.stageAdd(member: newKeyPackage)
 
+        let welcomeAppmessage = "introducing new member".utf8Data
         let encryptOutputs = try await first.group.encryptWithCommits(
-            plaintext: "introducing new member".utf8Data,
+            plaintext: welcomeAppmessage,
             authenticating: .init(),
             staplingCommit: true
         )
@@ -83,6 +85,12 @@ final class TestBundle<Client: DiMLS.Client> {
             receivedGroup: welcomeOutput,
             keyPackages: keyPackages.mapValues(\.keyPackage),
         )
+
+        //check the appMessage
+        let appCiphertext = try #require(welcomeOutput.appPrivateMessage)
+        let result = try await newDiGroup.received(privateMessage: appCiphertext)
+        #expect(result.application == welcomeAppmessage)
+        #expect(result.authenticating.isEmpty)
 
         //new member joins
         //decoupled send group creation from encryption path
@@ -109,8 +117,9 @@ final class TestBundle<Client: DiMLS.Client> {
 
         try await setupTask.value
 
+        let joinAppMessage = "hi everyone".utf8Data
         let joinOutput = try await newDiGroup.encryptWithCommits(
-            plaintext: "hi everyone".utf8Data,
+            plaintext: joinAppMessage,
             authenticating: .init(),
             staplingCommit: true
         )
@@ -197,7 +206,7 @@ extension Optional {
     var tryUnwrap: Wrapped {
         get throws {
             guard let self else {
-                throw SenderGroupError.generic("unwrap")
+                throw PrototypeDiGroupError.generic("unwrap")
             }
             return self
         }
@@ -225,11 +234,11 @@ extension DiMLSPrototype.Group {
             case .creating(let task, _):
                 let _ = try await task.value
                 guard case .ready(let sender) = self.lazySender else {
-                    throw SenderGroupError.generic("not ready")
+                    throw PrototypeDiGroupError.generic("not ready")
                 }
                 return sender
             case .queued:
-                throw SenderGroupError.generic("not ready")
+                throw PrototypeDiGroupError.generic("not ready")
             case .ready(let sender):
                 return sender
             }

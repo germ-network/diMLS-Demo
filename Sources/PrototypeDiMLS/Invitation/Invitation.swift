@@ -9,7 +9,7 @@ import Crypto
 import DistributedMLS
 import Foundation
 
-public final class SenderInvitation<C: DiMLSCredential, M: SendGroupMLSInterface> {
+public final class SenderInvitation<C: DiMLSCredential, M: MLSInterface> {
     //keep the archive and restore as necessary
     let mlsInvitation: M.Invitation
 

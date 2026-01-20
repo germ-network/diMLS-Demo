@@ -8,12 +8,12 @@
 import DistributedMLS
 import Foundation
 
-public struct ProtoWelcomeOutput<C: DiMLSCredential, M: SendGroupMLSInterface> {
+public struct ProtoWelcomeOutput<C: DiMLSCredential, M: MLSInterface> {
     let diWelcome: DiPrototypeWelcome.WireFormat
     let sender: C
     let groupArchive: M.ReceiveGroup.Archive
     let welcomeEpoch: DiMLS.EpochID
-    let appPrivateMessage: Data?  //still needs to be run through the synch ratchet
+    public let appPrivateMessage: Data?  //still needs to be run through the synch ratchet
     //if diWelcome is nil, we should generate one
     public let keyedDependency: DiMLS.KeyedDependency?
 }

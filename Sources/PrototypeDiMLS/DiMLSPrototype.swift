@@ -10,7 +10,7 @@ import Foundation
 import SwiftCBOR
 import os
 
-public actor DiMLSPrototype<C: DiMLSCredential, M: SendGroupMLSInterface> {
+public actor DiMLSPrototype<C: DiMLSCredential, M: MLSInterface> {
     //may have other invitations but always need a primary one
     public var credential: C
     var mainInvitation: SenderInvitation<C, M>
@@ -87,7 +87,7 @@ extension DiMLSPrototype: DiMLS.Client {
         )
 
         guard case .welcome(let diWelcome) = controlMessage else {
-            throw SenderGroupError.generic("unexpected")
+            throw PrototypeDiGroupError.generic("unexpected")
         }
         //how to handle the commit?
 
