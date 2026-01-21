@@ -179,6 +179,7 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         //
         //        let commitResult = try mlsGroup.processIncomingMessage(message: commitOutput.commitMessage)
         //
+        let headerKey = try mlsGroup.headerKey(diGroupId: diGroupId)
         let (commitMessage, welcomeMessage) = try mlsGroup.commit(
             input: input.basicInput,
             authenticating: .init()
@@ -208,6 +209,7 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
 
         try committed(
             commit: commitMessage,
+            previousHeader: headerKey,
             adding: added
         )
 
@@ -216,7 +218,7 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
                 mlsCommit: commitMessage,
                 proposal: .init()  //todo! fill in
             ),
-            headerKeyData: .init(),  //todo! fill in
+            headerKeyData: headerKey.dataRepresentation,  //todo! fill in
             epoch: epoch
         )
 
@@ -226,15 +228,14 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
     //update the inflight map
     private func committed(
         commit: Data,
+        previousHeader: SymmetricKey,
         adding: [NewMember]
     ) throws {
         for remote in inFlightMap.values {
             try remote.committed(
                 commit: commit,
                 epoch: mlsGroup.currentEpoch(),
-                headerKey:
-                    mlsGroup
-                    .headerKey(diGroupId: diGroupId)
+                headerKey: previousHeader
             )
         }
 
@@ -255,9 +256,9 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         mlsGroup.currentEpoch()
     }
 
-    public func encrypt(plaintext: Data, authenticating: Data) throws -> [
-        Credential: DiMLS.EncryptOutput
-    ] {
+    public func encrypt(plaintext: Data, authenticating: Data) throws -> [Credential: DiMLS
+        .EncryptOutput]
+    {
         let privateMessage =
             try mlsGroup
             .encrypt(plaintext: plaintext, authenticating: authenticating)

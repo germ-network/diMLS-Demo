@@ -24,9 +24,6 @@ extension DiMLSPrototype {
         //MARK: remote state
         public var receivers: [ReferenceID: Receiver]
 
-        //Consider: do we retain remote state for members not in (removed) from
-        //total group?
-
         public var pendingState: DiMLS.PendingState<C>
 
         //Sending Group
@@ -76,7 +73,7 @@ extension DiMLSPrototype {
 extension DiMLSPrototype.Group: DiMLS.DiGroup {
     public typealias Credential = C
 
-    public typealias WelcomeOutput = ProtoWelcomeOutput<C, M>
+    public typealias WelcomeOutput = ProtoWelcomeOutput
 
     public func stageAdd(member: DiMLS.CredentialedKeyPackage<C>) throws {
         guard totalGroup.canAdd(member.credential.referenceId) else {
@@ -108,9 +105,26 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     }
 
     public func received(
-        ciphertext: Data
+        ciphertext: Data,
+        //helpful to have a hint here or you have to cycle through each send group
+        //as we use 1:1 channels this can be imferred from the channel
+        senderHint: DiMLS.ReferenceID?
     ) throws -> DistributedMLS.DiMLS.DecryptOutput {
-        throw DiMLSError.notImplemented
+        let matching: [Receiver] = try {
+            return if let senderHint {
+                [try receivers[senderHint].tryUnwrap]
+            } else {
+                .init(receivers.values)
+            }
+        }()
+
+        for receiver in matching {
+            if let result = try receiver.received(ciphertext: ciphertext) {
+                return result
+            }
+        }
+
+        throw DiMLSError.decryptFallthrough
     }
 
     static func create(
@@ -149,11 +163,13 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     }
 
     public static func create(
-        receivedGroup: ProtoWelcomeOutput<C, M>,
+        receivedGroup: ProtoWelcomeOutput,
         keyPackages: [ReferenceID: Data],
     ) throws -> Self {
         let (myCredential, sender, recipients) = try M.ReceiveGroup
-            .createBundleFrom(receivedGroup: receivedGroup.groupArchive)
+            .createBundleFrom(
+                receivedGroup: receivedGroup.groupArchive.mlsGroup
+            )
 
         let senderCredential = try C(encoded: sender)
 
@@ -191,8 +207,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
             ),
             receivers: [
                 senderCredential.referenceId: try .init(
-                    newGroupArchive: receivedGroup.groupArchive
-
+                    archive: receivedGroup.groupArchive
                 )
             ],
             pendingState: .create(),

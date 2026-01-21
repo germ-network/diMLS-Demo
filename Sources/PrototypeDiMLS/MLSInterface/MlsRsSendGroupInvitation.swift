@@ -118,10 +118,11 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
         DiMLS.KeyPackageId,
         MlsRsReceiveGroup.Archive,
         DiMLS.EpochID,
-        Data  //dependency key
+        dependencyKey: Data,
+        headerKey: Data
     ) {
         if let keyPackageId {
-            let (groupArchive, epoch, dependencyKey) = try joinGroup(
+            let (groupArchive, epoch, dependencyKey, headerKey) = try joinGroup(
                 welcome: welcome,
                 keyPackageId: keyPackageId,
                 privateKeyPackage: try privateKeyPackages[keyPackageId].tryUnwrap,
@@ -129,18 +130,18 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
                 keyedDependency: keyedDependency
             )
 
-            return (keyPackageId, groupArchive, epoch, dependencyKey)
+            return (keyPackageId, groupArchive, epoch, dependencyKey, headerKey)
         } else {
             for (key, value) in privateKeyPackages {
                 do {
-                    let (groupArchive, epoch, dependencyKey) = try joinGroup(
+                    let (groupArchive, epoch, dependencyKey, headerKey) = try joinGroup(
                         welcome: welcome,
                         keyPackageId: key,
                         privateKeyPackage: value,
                         diGroupContext: diGroupContext,
                         keyedDependency: keyedDependency
                     )
-                    return (key, groupArchive, epoch, dependencyKey)
+                    return (key, groupArchive, epoch, dependencyKey, headerKey)
                 } catch {
                     Self.logger.notice(
                         "Skipped joining group because \(error.localizedDescription)")
@@ -159,7 +160,8 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
     ) throws -> (
         MlsRsReceiveGroup.Archive,
         DiMLS.EpochID,
-        Data  //dependency key
+        dependencyKey: Data,
+        headerKey: Data
     ) {
         let client = try MLSClientWrapper(
             archive: clientArchive,
@@ -210,7 +212,14 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
             try group
             .exportDependencyKey(diGroupContext: diGroupContext)
 
-        return (archive, group.currentEpoch(), dependencyKey.dataRepresentation)
+        let headerKey = try group.headerKey(diGroupId: diGroupContext)
+
+        return (
+            archive,
+            group.currentEpoch(),
+            dependencyKey.dataRepresentation,
+            headerKey.dataRepresentation
+        )
     }
 
     struct PrivateKeyPackage: Codable {
@@ -264,6 +273,14 @@ extension GroupFfi {
             width: 32,
             label: Data("diMlsPrototype.dependencyExport".utf8),
             context: diGroupContext
+        )
+    }
+
+    func headerKey(diGroupId: Data) throws -> SymmetricKey {
+        try exportKey(
+            width: 32,
+            label: Data("diMlsPrototype.headerExport".utf8),
+            context: diGroupId
         )
     }
 }

@@ -68,7 +68,8 @@ public protocol SendGroupInvitation: Archivable {
         DiMLS.KeyPackageId,
         ReceiveGroup.Archive,
         DiMLS.EpochID,
-        Data  //dependency key
+        dependencyKey: Data,
+        headerKey: Data
     )
 }
 
@@ -118,10 +119,15 @@ public protocol ReceiveGroupInterface {
 
     var groupId: Data { get }
 
+    func apply(commit: MlsMessage) throws -> ([Data])
     func decrypt(appMessage: MlsMessage) throws -> DiMLS.AppPlaintext
 }
 
 public protocol ReceiveGroupArchive: Sendable, Codable {
     var recipients: Set<Data> { get }
     var sender: Data { get }
+}
+
+struct MLSCommitEffect {
+    let added: [Data]
 }

@@ -321,11 +321,7 @@ extension SendGroupMLSSender: SenderGroupInterface {
     }
 
     public func headerKey(diGroupId: Data) throws -> SymmetricKey {
-        try mlsGroup.exportKey(
-            width: 32,
-            label: Data("diMlsPrototype.headerExport".utf8),
-            context: diGroupId
-        )
+        try mlsGroup.headerKey(diGroupId: diGroupId)
     }
 }
 

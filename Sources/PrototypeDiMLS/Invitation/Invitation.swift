@@ -82,7 +82,8 @@ extension SenderInvitation {
         DiMLS.KeyPackageId,
         M.ReceiveGroup.Archive,
         DiMLS.EpochID,
-        Data
+        dependencyKey: Data,
+        headerKey: Data
     ) {
         try mlsInvitation
             .process(

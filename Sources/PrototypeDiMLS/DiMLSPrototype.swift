@@ -62,7 +62,7 @@ extension DiMLSPrototype: DiMLS.Client {
     }
 
     public func create(
-        receivedGroup: ProtoWelcomeOutput<C, M>,
+        receivedGroup: Group.ProtoWelcomeOutput,
         keyPackages: [DiMLS.ReferenceID: Data],
     ) throws -> Group {
         try .create(
@@ -75,7 +75,7 @@ extension DiMLSPrototype: DiMLS.Client {
         wireWelcome: Data,
         keyPackageId: DiMLS.KeyPackageId?,
         knownDependencies: [DiMLS.KeyedDependency]
-    ) throws -> (DiMLS.KeyPackageId, ProtoWelcomeOutput<C, M>) {
+    ) throws -> (DiMLS.KeyPackageId, Group.ProtoWelcomeOutput) {
         //header decrypt
         let (keyPackageId, headerDecrypted) = try initDecrypt(
             headerEncrypted: wireWelcome,
@@ -104,7 +104,7 @@ extension DiMLSPrototype: DiMLS.Client {
                 .tryUnwrap
         }()
 
-        let (_keyPackageId, groupArchive, epoch, dependencyKey) =
+        let (_keyPackageId, groupArchive, epoch, dependencyKey, headerKey) =
             try mainInvitation
             .process(
                 mlsWelcome: diWelcome.mlsWelcome,
@@ -138,7 +138,10 @@ extension DiMLSPrototype: DiMLS.Client {
             .init(
                 diWelcome: diWelcome,
                 sender: try .init(encoded: groupArchive.sender),
-                groupArchive: groupArchive,
+                groupArchive: .init(
+                    mlsGroup: groupArchive,
+                    headerKeys: [.init(epoch: epoch, keyData: headerKey)]
+                ),
                 welcomeEpoch: epoch,
                 appPrivateMessage: appMessage,
                 keyedDependency: nextDependency

@@ -133,6 +133,54 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
         )
     }
 
+    public func apply(commit: MessageFfi) throws -> [Data] {
+        assert(
+            commit.privateMessageContentType()
+                == PrivateMessageContentType
+                .commit.rawValue)
+
+        //in prod, we'll unwind the state if it throws
+        let result = try group.processIncomingMessage(message: commit)
+
+        guard
+            case .commit(
+                let committer,
+                let effect,
+                let authenticatedData
+            ) = result
+        else {
+            throw PrototypeDiGroupError.generic("incorrect commit effect")
+        }
+        guard
+            try committer
+                .basicCredential().tryUnwrap
+                == assignedSender
+                .basicCredential().tryUnwrap
+        else {
+            throw PrototypeDiGroupError.generic("not from sender")
+        }
+        guard case .newEpoch(let appliedProposals, let unusedProposals) = effect else {
+            throw PrototypeDiGroupError.generic("unexpected commit effect")
+        }
+        let added = try appliedProposals.compactMap { proposal in
+            switch proposal {
+            case .add(let keyPackageFfi):
+                return
+                    keyPackageFfi
+                    .getLeafNodeSigningIdentity()
+                    .basicCredential()
+            case .update(let new, let senderIndex):
+                throw PrototypeDiGroupError.unsupported
+            case .psk:
+                return nil
+            case .remove(let uInt32):
+                throw PrototypeDiGroupError.unsupported
+            }
+        }
+
+        return added
+    }
+
     public func decrypt(appMessage: MessageFfi) throws -> DiMLS.AppPlaintext {
         assert(
             appMessage.privateMessageContentType()
@@ -146,9 +194,6 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
         }
 
         //should only be from the sender
-        let assignedSender = try group.memberAtIndex(index: 0)
-            .tryUnwrap
-            .getSigningIdentity()
         guard
             try assignedSender
                 .basicCredential().tryUnwrap
@@ -159,6 +204,14 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
         }
 
         return .init(application: data, authenticating: authenticatedData)
+    }
+
+    var assignedSender: SigningIdentityFfi {
+        get throws {
+            try group.memberAtIndex(index: 0)
+                .tryUnwrap
+                .getSigningIdentity()
+        }
     }
 }
 

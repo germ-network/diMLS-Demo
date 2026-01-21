@@ -8,32 +8,34 @@
 import DistributedMLS
 import Foundation
 
-public struct ProtoWelcomeOutput<C: DiMLSCredential, M: MLSInterface> {
-    let diWelcome: DiPrototypeWelcome.WireFormat
-    let sender: C
-    let groupArchive: M.ReceiveGroup.Archive
-    let welcomeEpoch: DiMLS.EpochID
-    public let appPrivateMessage: Data?  //still needs to be run through the synch ratchet
-    //if diWelcome is nil, we should generate one
-    public let keyedDependency: DiMLS.KeyedDependency?
+extension DiMLSPrototype.Group {
+    public struct ProtoWelcomeOutput {
+        let diWelcome: DiPrototypeWelcome.WireFormat
+        let sender: C
+        let groupArchive: Receiver.Archive
+        let welcomeEpoch: DiMLS.EpochID
+        public let appPrivateMessage: Data?  //still needs to be run through the synch ratchet
+        //if diWelcome is nil, we should generate one
+        public let keyedDependency: DiMLS.KeyedDependency?
+    }
 }
 
-extension ProtoWelcomeOutput: WelcomeOutputInterface {
+extension DiMLSPrototype.Group.ProtoWelcomeOutput: WelcomeOutputInterface {
     public var diGroupId: Data {
         diWelcome.diGroupId
     }
 
     public var senderReferenceId: DiMLS.ReferenceID {
         get throws {
-            try C(encoded: groupArchive.sender).referenceId
+            try C(encoded: groupArchive.mlsGroup.sender).referenceId
         }
     }
-    
+
     public var membershipEpoch: DiMLS.TotalGroup<C>.Membership.Epoch {
         get throws {
             .init(
                 epoch: welcomeEpoch,
-                credential: try C(encoded: groupArchive.sender)
+                credential: try C(encoded: groupArchive.mlsGroup.sender)
             )
         }
     }

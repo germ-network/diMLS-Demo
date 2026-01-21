@@ -130,8 +130,8 @@ final class TestBundle<Client: DiMLS.Client> {
 
             if credential != firstClientCredential {
                 //needs to process the add from first
-                
-               await #expect(throws: (any Error).self) {
+
+                await #expect(throws: (any Error).self) {
                     try await member.received(
                         wireWelcome: channel.privateMessage,
                         knownDependencies: [dependency],
@@ -141,14 +141,15 @@ final class TestBundle<Client: DiMLS.Client> {
                         )
                     )
                 }
-                
+
                 let welcomeChannel = try encryptOutputs[credential].tryUnwrap
-                
+
                 let result = try await member.group.received(
-                    ciphertext: welcomeChannel.privateMessage
+                    ciphertext: welcomeChannel.privateMessage,
+                    senderHint: firstClientCredential.referenceId
                 )
             }
-            
+
             try await member.received(
                 wireWelcome: channel.privateMessage,
                 knownDependencies: [dependency],
@@ -165,10 +166,10 @@ final class TestBundle<Client: DiMLS.Client> {
 
         return newMember
     }
-    
+
     func messageAll() {
         //collect the messages
-        
+
     }
 }
 
@@ -252,4 +253,3 @@ extension DiMLSPrototype.Group {
         }
     }
 }
-
