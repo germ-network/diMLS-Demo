@@ -33,9 +33,19 @@ extension DiMLSPrototype.Group.ProtoWelcomeOutput: WelcomeOutputInterface {
 
     public var membershipEpoch: DiMLS.TotalGroup<C>.Membership.Epoch {
         get throws {
-            .init(
+            let dependencies: [DiMLS.ReferenceID: DiMLS.EpochID] = {
+                if let dependency = diWelcome.dependency {
+                    [dependency.pskSource: dependency.epoch]
+                } else {
+                    [:]
+                }
+            }()
+
+            return .init(
                 epoch: welcomeEpoch,
-                credential: try C(encoded: groupArchive.mlsGroup.sender)
+                senderCredential: try C(encoded: groupArchive.mlsGroup.sender),
+                newDependencies: dependencies,
+                baseDependencies: dependencies
             )
         }
     }

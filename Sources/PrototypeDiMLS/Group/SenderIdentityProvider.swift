@@ -77,7 +77,7 @@ extension DiMLS.TotalGroup.PrototypeSenderView: IdentityProviderProtocol {
         case .invited:  //allow any
             return
         case .claimed(let epochs):
-            let credentials = epochs.map(\.credential)
+            let credentials = epochs.map(\.senderCredential)
             guard credentials.contains(credential) else {
                 throw MLSWrapperError.notMember
             }
