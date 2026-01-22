@@ -11,19 +11,23 @@ import Foundation
 
 extension DiMLSPrototype.Group {
     public final class Receiver {
+        let referenceId: DiMLS.ReferenceID
         private let group: M.ReceiveGroup
         private let headerKeys: [HeaderKey]
 
         private init(
+            referenceId: DiMLS.ReferenceID,
             group: M.ReceiveGroup,
             headerKeys: [HeaderKey]
         ) {
+            self.referenceId = referenceId
             self.group = group
             self.headerKeys = headerKeys
         }
 
         public convenience init(archive: Archive) throws {
             self.init(
+                referenceId: archive.referenceId,
                 group: try .init(archive: archive.mlsGroup),
                 headerKeys: archive.headerKeys
             )
@@ -31,10 +35,6 @@ extension DiMLSPrototype.Group {
 
         var groupId: Data {
             group.groupId
-        }
-
-        func apply(commit: M.ReceiveGroup.MlsMessage) throws {
-
         }
 
         func decrypt(message: M.ReceiveGroup.MlsMessage) throws -> DiMLS.AppPlaintext {
@@ -72,8 +72,9 @@ extension DiMLSPrototype.Group.Receiver: ReceiveChannel {
     }
 
     public func received(
-        ciphertext: Data
-    ) throws -> DistributedMLS.DiMLS.DecryptOutput? {
+        ciphertext: Data,
+        diGroupId: Data,
+    ) throws -> DistributedMLS.DiMLS.DecryptOutput<C>? {
         //first header decrypt
         let result: (DiMLS.EpochID, Data)? = {
             for epoch in headerKeys {
@@ -102,9 +103,22 @@ extension DiMLSPrototype.Group.Receiver: ReceiveChannel {
             throw PrototypeDiGroupError.unsupported
         }
 
-        let commitResult: DiMLS.CommitResult?
+        let commitResult: DiMLS.CommitResult<C>?
         if epoch == commitMessage.epoch() {
-            commitResult = try apply(commit: commitMessage)
+            let covering = try commitWireformat.coveredProposals.map{
+                try M.parse(wireFormat: $0)
+            }
+            let added = try apply(commit: commitMessage, covering: covering)
+            commitResult = try .init(
+                added: added,
+                keyedDependency: .init(
+                    dependency: .init(pskSource: referenceId,
+                                      epoch: group.epoch),
+                    keyData: try group
+                        .exportDependencyKey(diGroupContext: diGroupId)
+                )
+            )
+            
         } else {
             commitResult = nil
         }
@@ -118,22 +132,28 @@ extension DiMLSPrototype.Group.Receiver: ReceiveChannel {
     }
 
     private func apply(
-        commit: M.ReceiveGroup.MlsMessage
-    ) throws -> DiMLS.CommitResult {
-        let added = try group.apply(commit: commit)
-        return .init()
+        commit: M.ReceiveGroup.MlsMessage,
+        covering: [M.ReceiveGroup.MlsMessage]
+    ) throws -> [C] {
+        let added = try group.apply(commit: commit, covering: covering)
+        return try added.map{ try C.init(encoded: $0 )}
     }
 }
 
 extension DiMLSPrototype.Group.Receiver: Archivable {
     public struct Archive: Sendable, Codable {
+        let referenceId: DiMLS.ReferenceID
         let mlsGroup: M.ReceiveGroup.Archive
         let headerKeys: [HeaderKey]
     }
 
     public var archive: Archive {
         get throws {
-            try .init(mlsGroup: group.archive, headerKeys: headerKeys)
+            try .init(
+                referenceId: referenceId,
+                mlsGroup: group.archive,
+                headerKeys: headerKeys
+            )
         }
     }
 

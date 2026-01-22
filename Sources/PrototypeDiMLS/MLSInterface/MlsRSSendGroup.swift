@@ -133,11 +133,21 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
         )
     }
 
-    public func apply(commit: MessageFfi) throws -> [Data] {
+    public func apply(commit: MessageFfi, covering: [MessageFfi]) throws -> [Data] {
         assert(
             commit.privateMessageContentType()
                 == PrivateMessageContentType
                 .commit.rawValue)
+        for proposal in covering {
+            assert(
+                proposal.privateMessageContentType()
+                    == PrivateMessageContentType
+                    .proposal.rawValue)
+        }
+        
+        for proposal in covering {
+            let result = try group.processIncomingMessage(message: proposal)
+        }
 
         //in prod, we'll unwind the state if it throws
         let result = try group.processIncomingMessage(message: commit)
@@ -212,6 +222,14 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
                 .tryUnwrap
                 .getSigningIdentity()
         }
+    }
+    
+    public func exportDependencyKey(diGroupContext: Data) throws -> Data  {
+        try group.exportDependencyKey(diGroupContext: diGroupContext).dataRepresentation
+    }
+    
+    public var epoch: DiMLS.EpochID {
+        group.currentEpoch()
     }
 }
 

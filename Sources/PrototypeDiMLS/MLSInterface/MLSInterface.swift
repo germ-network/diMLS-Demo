@@ -95,7 +95,11 @@ public protocol SenderGroupInterface {
     func commit(
         input: BasicMLSCommitInput,
         authenticating: Data
-    ) throws -> (commitMessage: Data, welcome: Data?)
+    ) throws -> (
+        commitMessage: Data,
+        coveringProposals: [Data],
+        welcome: Data?
+    )
 
     //state
     var myCredential: Data { get throws }
@@ -119,13 +123,17 @@ public protocol ReceiveGroupInterface {
 
     var groupId: Data { get }
 
-    func apply(commit: MlsMessage) throws -> ([Data])
+    func apply(commit: MlsMessage, covering: [MlsMessage]) throws -> ([Data])
     func decrypt(appMessage: MlsMessage) throws -> DiMLS.AppPlaintext
+    
+    func exportDependencyKey(diGroupContext: Data) throws -> Data
+    
+    var epoch: DiMLS.EpochID { get }
 }
 
 public protocol ReceiveGroupArchive: Sendable, Codable {
     var recipients: Set<Data> { get }
-    var sender: Data { get }
+    var sender: Data { get throws }
 }
 
 struct MLSCommitEffect {

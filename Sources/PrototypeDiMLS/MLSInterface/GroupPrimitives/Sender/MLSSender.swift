@@ -252,6 +252,7 @@ extension SendGroupMLSSender: SenderGroupInterface {
         authenticating: Data,
     ) throws -> (
         commitMessage: Data,
+        coveringProposals: [Data],
         welcome: Data?
     ) {
         let adding = try input.proposals.compactMap(\.adding)
@@ -283,6 +284,7 @@ extension SendGroupMLSSender: SenderGroupInterface {
 
         return (
             try commitOutput.commitMessage.toBytes(),
+            try addProposals.map{ try $0.toBytes() },
             try commitOutput.welcomeMessage?.toBytes()
         )
     }

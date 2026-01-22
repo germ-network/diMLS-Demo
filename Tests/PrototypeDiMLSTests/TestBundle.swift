@@ -49,6 +49,7 @@ final class TestBundle<Client: DiMLS.Client> {
     func addMember(
         credential: Client.Credential? = nil
     ) async throws -> TestClient<Client> {
+        print("started add")
         let newCredential = credential ?? mockCredentialFactory()
         let newClient = try Client.create(credential: newCredential)
 
@@ -144,6 +145,7 @@ final class TestBundle<Client: DiMLS.Client> {
 
                 let welcomeChannel = try encryptOutputs[credential].tryUnwrap
 
+                print("process TestBundle commit")
                 let result = try await member.group.received(
                     ciphertext: welcomeChannel.privateMessage,
                     senderHint: firstClientCredential.referenceId
@@ -164,6 +166,7 @@ final class TestBundle<Client: DiMLS.Client> {
         let newMember = TestClient(client: newClient, group: newDiGroup)
         members[newCredential.referenceId] = (newMember)
 
+        print("finished add")
         return newMember
     }
 

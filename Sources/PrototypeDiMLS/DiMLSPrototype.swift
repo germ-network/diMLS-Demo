@@ -133,12 +133,14 @@ extension DiMLSPrototype: DiMLS.Client {
             )
         }()
 
+        let sender = try Credential(encoded: groupArchive.sender)
         return (
             keyPackageId,
             .init(
                 diWelcome: diWelcome,
-                sender: try .init(encoded: groupArchive.sender),
+                sender: sender,
                 groupArchive: .init(
+                    referenceId: sender.referenceId,
                     mlsGroup: groupArchive,
                     headerKeys: [.init(epoch: epoch, keyData: headerKey)]
                 ),

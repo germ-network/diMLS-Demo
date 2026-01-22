@@ -60,11 +60,7 @@ extension DiMLSPrototype.Group.Sender {
             self.previous = previous
         }
 
-        func committed(
-            commit: Data,
-            epoch: DiMLS.EpochID,
-            headerKey: SymmetricKey
-        ) throws {
+        func committed(_ commit: DiPrototypeCommit) throws {
             //current into previous
             let archived = current.epochCommit
 
@@ -73,14 +69,7 @@ extension DiMLSPrototype.Group.Sender {
             }
             previous.append(archived)
 
-            current = .commit(
-                .init(
-                    //todo: propose and pass in proposals
-                    wireFormat: .init(mlsCommit: commit, proposal: .init()),
-                    headerKeyData: headerKey.dataRepresentation,
-                    epoch: epoch
-                )
-            )
+            current = .commit(commit)
         }
     }
 }
@@ -180,7 +169,7 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         //        let commitResult = try mlsGroup.processIncomingMessage(message: commitOutput.commitMessage)
         //
         let headerKey = try mlsGroup.headerKey(diGroupId: diGroupId)
-        let (commitMessage, welcomeMessage) = try mlsGroup.commit(
+        let (commitMessage, covereredProposals, welcomeMessage) = try mlsGroup.commit(
             input: input.basicInput,
             authenticating: .init()
         )
@@ -207,36 +196,28 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
             }
         }()
 
-        try committed(
-            commit: commitMessage,
-            previousHeader: headerKey,
-            adding: added
-        )
-
         let commit = DiPrototypeCommit(
             wireFormat: .init(
                 mlsCommit: commitMessage,
-                proposal: .init()  //todo! fill in
+                coveredProposals: covereredProposals,
+                remoteProposal: .init()  //todo! fill in
             ),
             headerKeyData: headerKey.dataRepresentation,  //todo! fill in
             epoch: epoch
         )
-
+        
+        try committed(commit: commit, adding: added)
+        
         return (commit, added.map(\.welcome))
     }
 
     //update the inflight map
     private func committed(
-        commit: Data,
-        previousHeader: SymmetricKey,
+        commit: DiPrototypeCommit,
         adding: [NewMember]
     ) throws {
         for remote in inFlightMap.values {
-            try remote.committed(
-                commit: commit,
-                epoch: mlsGroup.currentEpoch(),
-                headerKey: previousHeader
-            )
+            try remote.committed(commit)
         }
 
         for newMember in adding {

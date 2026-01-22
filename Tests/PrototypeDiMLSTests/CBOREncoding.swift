@@ -29,7 +29,8 @@ struct Test {
     @Test func testDiPrototypeCommit() throws {
         let commit = DiPrototypeCommit.WireFormat(
             mlsCommit: .mock(),
-            proposal: .mock()
+            coveredProposals: [.mock()],
+            remoteProposal: .mock(),
         )
 
         //test as the parent enum
@@ -42,7 +43,8 @@ struct Test {
             return
         }
         #expect(wireFormat.mlsCommit == commit.mlsCommit)
-        #expect(wireFormat.proposal == commit.proposal)
+        #expect(wireFormat.coveredProposals == commit.coveredProposals)
+        #expect(wireFormat.remoteProposal == commit.remoteProposal)
 
     }
 

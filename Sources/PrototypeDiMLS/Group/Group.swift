@@ -104,29 +104,6 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
             .decrypt(message: message)
     }
 
-    public func received(
-        ciphertext: Data,
-        //helpful to have a hint here or you have to cycle through each send group
-        //as we use 1:1 channels this can be imferred from the channel
-        senderHint: DiMLS.ReferenceID?
-    ) throws -> DistributedMLS.DiMLS.DecryptOutput {
-        let matching: [Receiver] = try {
-            return if let senderHint {
-                [try receivers[senderHint].tryUnwrap]
-            } else {
-                .init(receivers.values)
-            }
-        }()
-
-        for receiver in matching {
-            if let result = try receiver.received(ciphertext: ciphertext) {
-                return result
-            }
-        }
-
-        throw DiMLSError.decryptFallthrough
-    }
-
     static func create(
         diGroupId: Data?,
         myCredential: C
