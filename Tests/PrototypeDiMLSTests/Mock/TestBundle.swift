@@ -9,9 +9,7 @@ import DistributedMLS
 import Foundation
 import Testing
 
-@testable import PrototypeDiMLS
-
-final class TestBundle<Client: DiMLS.Client> {
+public final class TestBundle<Client: DiMLS.Client> {
     var members: [DiMLS.ReferenceID: TestClient<Client>]
 
     //cache
@@ -20,7 +18,7 @@ final class TestBundle<Client: DiMLS.Client> {
 
     private let mockCredentialFactory: (() -> Client.Credential)
 
-    static func create(
+    static public func create(
         mockCredentialFactory: @escaping (() -> Client.Credential)
     ) async throws -> (TestBundle, TestClient<Client>) {
         let bundle = try await TestBundle(mockCredentialFactory: mockCredentialFactory)
@@ -46,7 +44,7 @@ final class TestBundle<Client: DiMLS.Client> {
 
     //for bootstrap purposes, first member adds and ensures
     //new send group is setup and received by everyone
-    func addMember(
+    public func addMember(
         credential: Client.Credential? = nil
     ) async throws -> TestClient<Client> {
         print("started add")
@@ -109,13 +107,11 @@ final class TestBundle<Client: DiMLS.Client> {
             invited: [:]
         )
 
-        let setupTask = try await newDiGroup.setupChannel(
+        try await newDiGroup.setupChannel(
             myCredential: newClient.credential,
             credentialFetcher: bootstrap.credentialFetcher,
             referenceIdFetcher: bootstrap.referenceIdFetcher
         )
-
-        try await setupTask.value
 
         let joinAppMessage = "hi everyone".utf8Data
         let joinOutput = try await newDiGroup.encryptWithCommits(
@@ -176,9 +172,9 @@ final class TestBundle<Client: DiMLS.Client> {
     }
 }
 
-struct TestClient<C: DiMLS.Client> {
-    let client: C
-    let group: C.Group
+public struct TestClient<C: DiMLS.Client> {
+    public let client: C
+    public let group: C.Group
 
     //process a incoming welcome
 
@@ -196,16 +192,6 @@ struct TestClient<C: DiMLS.Client> {
         let result = try await group.received(welcome: welcomeOutput)
         #expect(result == expecting)
     }
-
-    //filling in the send groups, the welcome will get encrypted
-    //to the keyPackage's init key, so the client should process, then
-    //redirect
-    //    func received(welcome: C.WelcomeOutput) async throws {
-    //        let (_, welcomeOutput) = try await client.process(
-    //            wireWelcome: <#T##Data#>,
-    //            keyPackageId: <#T##DiMLS.KeyPackageId?#>
-    //        )
-    //    }
 }
 
 extension Optional {
@@ -234,25 +220,25 @@ struct BootstrapKeypackages<Credential: DiMLSCredential> {
 }
 
 extension DiMLSPrototype.Group {
-    private var readySendChannel: Sender {
-        get async throws {
-            switch lazySender {
-            case .creating(let task, _):
-                let _ = try await task.value
-                guard case .ready(let sender) = self.lazySender else {
-                    throw PrototypeDiGroupError.generic("not ready")
-                }
-                return sender
-            case .queued:
-                throw PrototypeDiGroupError.generic("not ready")
-            case .ready(let sender):
-                return sender
-            }
-        }
-    }
-    var myCredential: Credential {
-        get async throws {
-            try await .init(encoded: readySendChannel.mlsGroup.myCredential)
-        }
-    }
+//    private var readySendChannel: Sender {
+//        get async throws {
+//            switch lazySender {
+//            case .creating(let task, _):
+//                let _ = try await task.value
+//                guard case .ready(let sender) = self.lazySender else {
+//                    throw PrototypeDiGroupError.generic("not ready")
+//                }
+//                return sender
+//            case .queued:
+//                throw PrototypeDiGroupError.generic("not ready")
+//            case .ready(let sender):
+//                return sender
+//            }
+//        }
+//    }
+//    var myCredential: Credential {
+//        get async throws {
+//            try await .init(encoded: readySendChannel.mlsGroup.myCredential)
+//        }
+//    }
 }

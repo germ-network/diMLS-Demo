@@ -17,11 +17,3 @@ extension TieredCredential {
         )
     }
 }
-
-extension ContiguousBytes {
-    public var dataRepresentation: Data {
-        withUnsafeBytes {
-            Data(Array($0))
-        }
-    }
-}

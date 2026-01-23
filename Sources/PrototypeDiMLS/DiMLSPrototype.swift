@@ -10,12 +10,12 @@ import Foundation
 import SwiftCBOR
 import os
 
-public actor DiMLSPrototype<C: DiMLSCredential, M: MLSInterface> {
+public final class DiMLSPrototype<C: DiMLSCredential, M: MLSInterface> {
     //may have other invitations but always need a primary one
     public var credential: C
     var mainInvitation: SenderInvitation<C, M>
 
-    public init(archive: Archive) throws {
+    public convenience init(archive: Archive) throws {
         self.init(
             credential: try .init(encoded: archive.credential),
             mainInvitation: try .init(archive: archive.mainInvitation)
@@ -115,6 +115,7 @@ extension DiMLSPrototype: DiMLS.Client {
             )
         assert(_keyPackageId == keyPackageId)
 
+        let sender = try C(encoded: groupArchive.sender)
         let nextDependency: DiMLS.KeyedDependency? = try {
             //if this welcome is not dependent on an add, it is the basis for
             //a dependency
@@ -122,18 +123,17 @@ extension DiMLSPrototype: DiMLS.Client {
                 return nil
             }
 
-            let senderCredential = try Credential(encoded: groupArchive.sender)
+           
 
             return .init(
                 dependency: .init(
-                    pskSource: senderCredential.referenceId,
+                    pskSource: sender.referenceId,
                     epoch: epoch
                 ),
                 keyData: dependencyKey
             )
         }()
 
-        let sender = try Credential(encoded: groupArchive.sender)
         return (
             keyPackageId,
             .init(

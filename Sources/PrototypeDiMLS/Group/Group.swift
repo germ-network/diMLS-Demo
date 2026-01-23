@@ -11,7 +11,7 @@ import Foundation
 import os
 
 extension DiMLSPrototype {
-    public actor Group {
+    public final class Group {
         //for conciseness
         public typealias ReferenceID = DiMLS.ReferenceID
         typealias EpochID = DiMLS.EpochID
@@ -52,7 +52,7 @@ extension DiMLSPrototype {
             )
         }
 
-        public init(archive: Archive) throws {
+        public convenience init(archive: Archive) throws {
             let totalGroup = try DiMLS.TotalGroup<C>(archive: archive.totalGroup)
             try self.init(
                 diGroupId: archive.diGroupId,
