@@ -16,7 +16,8 @@ final class Bundle {
     static let names = ["Alex", "Blair", "Charlie", "Dawn", "Eve", "Francis", "Gary"]
 
     var items: [DemoClientGroup]
-
+    var errorMessage: String? = nil
+    
     init() {
         do {
             let client = try DemoClient.create(credential: .mock())
@@ -48,8 +49,6 @@ final class Bundle {
     }
 
     func inviteNew(from client: DemoClientGroup) async throws {
-        let nextName = nextName
-
         let newClient = try DemoClient.create(credential: .mock())
         let (newKpkgId, newKeyPackage) = try newClient.currentKeyPackage
 
@@ -80,9 +79,21 @@ final class Bundle {
 
         let appCiphertext = try welcomeOutput.appPrivateMessage.tryUnwrap
         let result = try newDiGroup.received(privateMessage: appCiphertext)
+        
+     
+        //decoupled send group creation from encryption path
+        assert(newDiGroup.needsSendChannelSetup)
+
+        let newMember = DemoClientGroup(
+            id: .init(),
+            name: nextName(),
+            client: newClient,
+            group: newDiGroup
+        )
+        items.append(newMember)
     }
 
-    private var nextName: String {
+    private func nextName() -> String {
         let index = items.count % Self.names.count
         return Self.names[index]
     }
@@ -120,5 +131,19 @@ extension ContiguousBytes {
         withUnsafeBytes {
             Data(Array($0))
         }
+    }
+}
+
+//stand-in for async
+struct BootstrapKeypackages<Credential: DiMLSCredential> {
+    let joined: [Credential: Data]
+    let invited: [DiMLS.ReferenceID: DiMLS.CredentialedKeyPackage<Credential>]
+
+    var credentialFetcher: (Credential) throws -> Data {
+        { try joined[$0].tryUnwrap }
+    }
+
+    var referenceIdFetcher: (DiMLS.ReferenceID) throws -> DiMLS.CredentialedKeyPackage<Credential> {
+        { try invited[$0].tryUnwrap }
     }
 }
