@@ -15,9 +15,9 @@ import SwiftUI
 final class Bundle {
     static let names = ["Alex", "Blair", "Charlie", "Dawn", "Eve", "Francis", "Gary"]
 
-    var items: [DemoClientGroup]
+    var clients: [DemoClientGroup]
     var errorMessage: String? = nil
-    
+
     init() {
         do {
             let client = try DemoClient.create(credential: .mock())
@@ -29,15 +29,15 @@ final class Bundle {
                 client: client,
                 group: group
             )
-            items = [member]
+            clients = [member]
         } catch {
             print("Initializing Bundle: \(error)")
-            items = []
+            clients = []
         }
     }
 
     var keyPackages: [DiMLS.ReferenceID: DiMLS.CredentialedKeyPackage<TieredCredential>] {
-        items.reduce(into: [:]) { accumulator, item in
+        clients.reduce(into: [:]) { accumulator, item in
             do {
                 accumulator[item.client.credential.referenceId] =
                     try item
@@ -48,7 +48,11 @@ final class Bundle {
         }
     }
 
-    func inviteNew(from client: DemoClientGroup) async throws {
+    func inviteNew(from client: DemoClientGroup) throws {
+        if client.group.needsSendChannelSetup {
+            try createSendChannel(client: client)
+        }
+
         let newClient = try DemoClient.create(credential: .mock())
         let (newKpkgId, newKeyPackage) = try newClient.currentKeyPackage
 
@@ -79,8 +83,7 @@ final class Bundle {
 
         let appCiphertext = try welcomeOutput.appPrivateMessage.tryUnwrap
         let result = try newDiGroup.received(privateMessage: appCiphertext)
-        
-     
+
         //decoupled send group creation from encryption path
         assert(newDiGroup.needsSendChannelSetup)
 
@@ -90,11 +93,35 @@ final class Bundle {
             client: newClient,
             group: newDiGroup
         )
-        items.append(newMember)
+        clients.append(newMember)
+    }
+
+    private func createSendChannel(client: DemoClientGroup) throws {
+        let members = try client.group.prepareSendChannelSetup()
+
+        let keys = try members.mapValues { participant in
+            try clients
+                .filter {
+                    $0.client.credential.referenceId == participant.referenceId
+                }
+                .expectOne
+                .client
+                .currentKeyPackage
+        }
+
+        try client.group.setupChannel(
+            myCredential: client.client.credential,
+            members: members,
+            keys: keyPackages
+        )
+    }
+
+    private func client(referenceId: DiMLS) throws {
+
     }
 
     private func nextName() -> String {
-        let index = items.count % Self.names.count
+        let index = clients.count % Self.names.count
         return Self.names[index]
     }
 }
@@ -131,19 +158,5 @@ extension ContiguousBytes {
         withUnsafeBytes {
             Data(Array($0))
         }
-    }
-}
-
-//stand-in for async
-struct BootstrapKeypackages<Credential: DiMLSCredential> {
-    let joined: [Credential: Data]
-    let invited: [DiMLS.ReferenceID: DiMLS.CredentialedKeyPackage<Credential>]
-
-    var credentialFetcher: (Credential) throws -> Data {
-        { try joined[$0].tryUnwrap }
-    }
-
-    var referenceIdFetcher: (DiMLS.ReferenceID) throws -> DiMLS.CredentialedKeyPackage<Credential> {
-        { try invited[$0].tryUnwrap }
     }
 }

@@ -95,23 +95,25 @@ public final class TestBundle<Client: DiMLS.Client> {
         //decoupled send group creation from encryption path
         assert(newDiGroup.needsSendChannelSetup)
 
+        let createMembers = try newDiGroup.prepareSendChannelSetup()
+
+        try newDiGroup
+            .setupChannel(
+                myCredential: newClient.credential,
+                members: createMembers,
+                keys: createMembers.mapValues { participant in
+                    try members[participant.referenceId]
+                        .tryUnwrap
+                        .client.currentKeyPackage.keyPackage
+
+                }
+            )
+
         var joined: [Client.Credential: Data] = [:]
         for client in members.values {
             joined[client.client.credential] = try client.client.currentKeyPackage.keyPackage
                 .keyPackage
         }
-
-        //for now, the whole bundle is joined
-        let bootstrap = BootstrapKeypackages<Client.Credential>(
-            joined: joined,
-            invited: [:]
-        )
-
-        try await newDiGroup.setupChannel(
-            myCredential: newClient.credential,
-            credentialFetcher: bootstrap.credentialFetcher,
-            referenceIdFetcher: bootstrap.referenceIdFetcher
-        )
 
         let joinAppMessage = "hi everyone".utf8Data
         let joinOutput = try newDiGroup.encryptWithCommits(
@@ -202,19 +204,5 @@ extension Optional {
             }
             return self
         }
-    }
-}
-
-//stand-in for async
-struct BootstrapKeypackages<Credential: DiMLSCredential> {
-    let joined: [Credential: Data]
-    let invited: [DiMLS.ReferenceID: DiMLS.CredentialedKeyPackage<Credential>]
-
-    var credentialFetcher: (Credential) throws -> Data {
-        { try joined[$0].tryUnwrap }
-    }
-
-    var referenceIdFetcher: (DiMLS.ReferenceID) throws -> DiMLS.CredentialedKeyPackage<Credential> {
-        { try invited[$0].tryUnwrap }
     }
 }

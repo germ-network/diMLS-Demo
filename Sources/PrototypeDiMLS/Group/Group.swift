@@ -17,7 +17,7 @@ extension DiMLSPrototype {
         typealias EpochID = DiMLS.EpochID
 
         //MARK: Membership
-        let myReferenceId: DiMLS.ReferenceID
+        public let myReferenceId: DiMLS.ReferenceID
         public nonisolated let diGroupId: Data
         public var totalGroup: DiMLS.TotalGroup<C>
 

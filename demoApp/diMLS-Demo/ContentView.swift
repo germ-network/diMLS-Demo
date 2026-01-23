@@ -15,7 +15,7 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List {
-                ForEach(bundle.items) { client in
+                ForEach(bundle.clients) { client in
                     NavigationLink {
                         ClientView(client: client, bundle: bundle)
                     } label: {
