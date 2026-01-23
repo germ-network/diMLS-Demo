@@ -105,20 +105,22 @@ extension DiMLSPrototype.Group.Receiver: ReceiveChannel {
 
         let commitResult: DiMLS.CommitResult<C>?
         if epoch == commitMessage.epoch() {
-            let covering = try commitWireformat.coveredProposals.map{
+            let covering = try commitWireformat.coveredProposals.map {
                 try M.parse(wireFormat: $0)
             }
             let added = try apply(commit: commitMessage, covering: covering)
-            commitResult = try .init(
+            commitResult = .init(
                 added: added,
                 keyedDependency: .init(
-                    dependency: .init(pskSource: referenceId,
-                                      epoch: group.epoch),
-                    keyData: try group
+                    dependency: .init(
+                        pskSource: referenceId,
+                        epoch: group.epoch),
+                    keyData:
+                        try group
                         .exportDependencyKey(diGroupContext: diGroupId)
                 )
             )
-            
+
         } else {
             commitResult = nil
         }
@@ -136,7 +138,7 @@ extension DiMLSPrototype.Group.Receiver: ReceiveChannel {
         covering: [M.ReceiveGroup.MlsMessage]
     ) throws -> [C] {
         let added = try group.apply(commit: commit, covering: covering)
-        return try added.map{ try C.init(encoded: $0 )}
+        return try added.map { try C.init(encoded: $0) }
     }
 }
 

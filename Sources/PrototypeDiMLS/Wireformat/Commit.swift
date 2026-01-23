@@ -41,9 +41,10 @@ extension DiPrototypeCommit {
         func toCBOR(options: SwiftCBOR.CBOROptions) -> SwiftCBOR.CBOR {
             [
                 .byteString(.init(mlsCommit)),
-                .array(coveredProposals.map{
-                    .byteString($0.encode())
-                }),
+                .array(
+                    coveredProposals.map {
+                        .byteString($0.encode())
+                    }),
                 .byteString(.init(remoteProposal)),
             ]
         }

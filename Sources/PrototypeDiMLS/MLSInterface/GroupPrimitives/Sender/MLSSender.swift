@@ -194,7 +194,7 @@ extension SendGroupMLSSender {
 }
 
 extension ContiguousBytes {
-    var dataRepresentation: Data {
+    public var dataRepresentation: Data {
         withUnsafeBytes {
             Data(Array($0))
         }
@@ -284,7 +284,7 @@ extension SendGroupMLSSender: SenderGroupInterface {
 
         return (
             try commitOutput.commitMessage.toBytes(),
-            try addProposals.map{ try $0.toBytes() },
+            try addProposals.map { try $0.toBytes() },
             try commitOutput.welcomeMessage?.toBytes()
         )
     }

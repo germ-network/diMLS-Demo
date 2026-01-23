@@ -7,6 +7,7 @@
 
 import DistributedMLS
 import Foundation
+import PrototypeDiMLS
 import Testing
 
 public final class TestBundle<Client: DiMLS.Client> {
@@ -21,7 +22,7 @@ public final class TestBundle<Client: DiMLS.Client> {
     static public func create(
         mockCredentialFactory: @escaping (() -> Client.Credential)
     ) async throws -> (TestBundle, TestClient<Client>) {
-        let bundle = try await TestBundle(mockCredentialFactory: mockCredentialFactory)
+        let bundle = try TestBundle(mockCredentialFactory: mockCredentialFactory)
 
         return (
             bundle,
@@ -29,13 +30,13 @@ public final class TestBundle<Client: DiMLS.Client> {
         )
     }
 
-    private init(mockCredentialFactory: @escaping (() -> Client.Credential)) async throws {
+    private init(mockCredentialFactory: @escaping (() -> Client.Credential)) throws {
         self.mockCredentialFactory = mockCredentialFactory
         let credential = mockCredentialFactory()
         let firstMember = try Client.create(credential: credential)
-        let group = try await firstMember.createGroup(diGroupId: nil)
+        let group = try firstMember.createGroup(diGroupId: nil)
 
-        let (_, keyPackage) = try await firstMember.currentKeyPackage
+        let (_, keyPackage) = try firstMember.currentKeyPackage
         keyPackages[keyPackage.credential.referenceId] = keyPackage
         let member = TestClient(client: firstMember, group: group)
 
@@ -51,15 +52,15 @@ public final class TestBundle<Client: DiMLS.Client> {
         let newCredential = credential ?? mockCredentialFactory()
         let newClient = try Client.create(credential: newCredential)
 
-        let (newKpkgId, newKeyPackage) = try await newClient.currentKeyPackage
+        let (newKpkgId, newKeyPackage) = try newClient.currentKeyPackage
 
         //add the new member
         let firstClient = try members.values.first.tryUnwrap
-        let firstClientCredential = await firstClient.client.credential
-        try await firstClient.group.stageAdd(member: newKeyPackage)
+        let firstClientCredential = firstClient.client.credential
+        try firstClient.group.stageAdd(member: newKeyPackage)
 
         let welcomeAppmessage = "introducing new member".utf8Data
-        let encryptOutputs = try await firstClient.group.encryptWithCommits(
+        let encryptOutputs = try firstClient.group.encryptWithCommits(
             plaintext: welcomeAppmessage,
             authenticating: .init(),
             staplingCommit: true
@@ -68,7 +69,7 @@ public final class TestBundle<Client: DiMLS.Client> {
         let newMemberChannel = try encryptOutputs[newCredential].tryUnwrap
 
         //new member starts receiving
-        let (_, welcomeOutput) = try await newClient.process(
+        let (_, welcomeOutput) = try newClient.process(
             wireWelcome: newMemberChannel.privateMessage,
             keyPackageId: newKpkgId,
             knownDependencies: []
@@ -79,25 +80,24 @@ public final class TestBundle<Client: DiMLS.Client> {
 
         //as the first non-dependent add for this diGroup, the client creates
         //a new diGroup to handle this.
-        let newDiGroup = try await newClient.create(
+        let newDiGroup = try newClient.create(
             receivedGroup: welcomeOutput,
             keyPackages: keyPackages.mapValues(\.keyPackage),
         )
 
         //check the appMessage
         let appCiphertext = try #require(welcomeOutput.appPrivateMessage)
-        let result = try await newDiGroup.received(privateMessage: appCiphertext)
+        let result = try newDiGroup.received(privateMessage: appCiphertext)
         #expect(result.application == welcomeAppmessage)
         #expect(result.authenticating.isEmpty)
 
         //new member joins
         //decoupled send group creation from encryption path
-        let needsSetup = await newDiGroup.needsSendChannelSetup
-        assert(needsSetup)
+        assert(newDiGroup.needsSendChannelSetup)
 
         var joined: [Client.Credential: Data] = [:]
         for client in members.values {
-            await joined[client.client.credential] = try client.client.currentKeyPackage.keyPackage
+            joined[client.client.credential] = try client.client.currentKeyPackage.keyPackage
                 .keyPackage
         }
 
@@ -114,7 +114,7 @@ public final class TestBundle<Client: DiMLS.Client> {
         )
 
         let joinAppMessage = "hi everyone".utf8Data
-        let joinOutput = try await newDiGroup.encryptWithCommits(
+        let joinOutput = try newDiGroup.encryptWithCommits(
             plaintext: joinAppMessage,
             authenticating: .init(),
             staplingCommit: true
@@ -142,13 +142,13 @@ public final class TestBundle<Client: DiMLS.Client> {
                 let welcomeChannel = try encryptOutputs[credential].tryUnwrap
 
                 print("process TestBundle commit")
-                let result = try await member.group.received(
+                let result = try member.group.received(
                     ciphertext: welcomeChannel.privateMessage,
                     senderHint: firstClientCredential.referenceId
                 )
             }
 
-            try await member.received(
+            try member.received(
                 wireWelcome: channel.privateMessage,
                 knownDependencies: [dependency],
                 expecting: .init(
@@ -182,14 +182,14 @@ public struct TestClient<C: DiMLS.Client> {
         wireWelcome: Data,
         knownDependencies: [DiMLS.KeyedDependency],
         expecting: DiMLS.AppPlaintext?
-    ) async throws {
-        let (keyPackageId, welcomeOutput) = try await client.process(
+    ) throws {
+        let (keyPackageId, welcomeOutput) = try client.process(
             wireWelcome: wireWelcome,
             keyPackageId: nil,
             knownDependencies: knownDependencies
         )
 
-        let result = try await group.received(welcome: welcomeOutput)
+        let result = try group.received(welcome: welcomeOutput)
         #expect(result == expecting)
     }
 }
@@ -217,28 +217,4 @@ struct BootstrapKeypackages<Credential: DiMLSCredential> {
     var referenceIdFetcher: (DiMLS.ReferenceID) throws -> DiMLS.CredentialedKeyPackage<Credential> {
         { try invited[$0].tryUnwrap }
     }
-}
-
-extension DiMLSPrototype.Group {
-//    private var readySendChannel: Sender {
-//        get async throws {
-//            switch lazySender {
-//            case .creating(let task, _):
-//                let _ = try await task.value
-//                guard case .ready(let sender) = self.lazySender else {
-//                    throw PrototypeDiGroupError.generic("not ready")
-//                }
-//                return sender
-//            case .queued:
-//                throw PrototypeDiGroupError.generic("not ready")
-//            case .ready(let sender):
-//                return sender
-//            }
-//        }
-//    }
-//    var myCredential: Credential {
-//        get async throws {
-//            try await .init(encoded: readySendChannel.mlsGroup.myCredential)
-//        }
-//    }
 }

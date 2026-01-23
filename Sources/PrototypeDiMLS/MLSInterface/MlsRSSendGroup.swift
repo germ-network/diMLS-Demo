@@ -144,7 +144,7 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
                     == PrivateMessageContentType
                     .proposal.rawValue)
         }
-        
+
         for proposal in covering {
             let result = try group.processIncomingMessage(message: proposal)
         }
@@ -223,11 +223,11 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
                 .getSigningIdentity()
         }
     }
-    
-    public func exportDependencyKey(diGroupContext: Data) throws -> Data  {
+
+    public func exportDependencyKey(diGroupContext: Data) throws -> Data {
         try group.exportDependencyKey(diGroupContext: diGroupContext).dataRepresentation
     }
-    
+
     public var epoch: DiMLS.EpochID {
         group.currentEpoch()
     }

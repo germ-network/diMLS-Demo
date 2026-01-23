@@ -116,14 +116,12 @@ extension DiMLSPrototype: DiMLS.Client {
         assert(_keyPackageId == keyPackageId)
 
         let sender = try C(encoded: groupArchive.sender)
-        let nextDependency: DiMLS.KeyedDependency? = try {
+        let nextDependency: DiMLS.KeyedDependency? = {
             //if this welcome is not dependent on an add, it is the basis for
             //a dependency
             guard diWelcome.dependency == nil else {
                 return nil
             }
-
-           
 
             return .init(
                 dependency: .init(

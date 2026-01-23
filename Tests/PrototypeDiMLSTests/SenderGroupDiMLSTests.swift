@@ -27,19 +27,19 @@ struct SendGroupTest {
     }
 
     @Test func testDiMLSLifecycle() async throws {
-        let (_, bobKeyPackage) = try await bob.currentKeyPackage
-        let (_, chrisKeyPackage) = try await chris.currentKeyPackage
+        let (_, bobKeyPackage) = try bob.currentKeyPackage
+        let (_, chrisKeyPackage) = try chris.currentKeyPackage
 
-        let alexGroup = try await alex.client.createGroup()
-        try await alexGroup.stageAdd(member: bobKeyPackage)
-        try await alexGroup.stageAdd(member: chrisKeyPackage)
+        let alexGroup = try alex.client.createGroup()
+        try alexGroup.stageAdd(member: bobKeyPackage)
+        try alexGroup.stageAdd(member: chrisKeyPackage)
 
         //send an app message, committing the adds and letting alex tell
         //bob and chris about the group.
         let previousContext = SymmetricKey(size: .bits128).dataRepresentation
         let appWelcome = "Hi Bob and Chris".utf8Data
 
-        let encryptedAppWelcome = try await alexGroup.encryptWithCommits(
+        let encryptedAppWelcome = try alexGroup.encryptWithCommits(
             plaintext: appWelcome,
             authenticating: previousContext,
             staplingCommit: true
@@ -55,7 +55,7 @@ struct SendGroupTest {
         )
 
         //MARK: Bob group setup
-        let (usedKeyPackage, welcomeOutput) = try await bob.process(
+        let (usedKeyPackage, welcomeOutput) = try bob.process(
             wireWelcome: bobQueue.privateMessage,
             keyPackageId: nil,
             knownDependencies: []
@@ -63,11 +63,11 @@ struct SendGroupTest {
 
         //we don't allow the application to proceed unless they can
         //obtain a keypackage for everyone in that group
-        let (_, alexKeyPackage) = try await alex.client.currentKeyPackage
+        let (_, alexKeyPackage) = try alex.client.currentKeyPackage
 
         //here the app uses the groupArchive groupId to determine this is its
         //first view of the total group, and constructs a bundle
-        let bobDiGroup = try await bob.create(
+        let bobDiGroup = try bob.create(
             receivedGroup: welcomeOutput,
             keyPackages: [
                 alexKeyPackage.credential.referenceId: alexKeyPackage.keyPackage,
@@ -75,8 +75,8 @@ struct SendGroupTest {
             ],
         )
 
-        print(await bobDiGroup.totalCount)
-        #expect(await bobDiGroup.totalCount == 3)
+        print(bobDiGroup.totalCount)
+        #expect(bobDiGroup.totalCount == 3)
 
         //bob lazily constructs his send group based on what he's observed of the total group
         let bobJoinMessage = "Hello all (Alex and Chris) from Bob"

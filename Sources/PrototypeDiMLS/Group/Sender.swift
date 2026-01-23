@@ -205,9 +205,9 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
             headerKeyData: headerKey.dataRepresentation,  //todo! fill in
             epoch: epoch
         )
-        
+
         try committed(commit: commit, adding: added)
-        
+
         return (commit, added.map(\.welcome))
     }
 

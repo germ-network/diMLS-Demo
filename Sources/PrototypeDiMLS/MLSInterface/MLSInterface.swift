@@ -125,9 +125,9 @@ public protocol ReceiveGroupInterface {
 
     func apply(commit: MlsMessage, covering: [MlsMessage]) throws -> ([Data])
     func decrypt(appMessage: MlsMessage) throws -> DiMLS.AppPlaintext
-    
+
     func exportDependencyKey(diGroupContext: Data) throws -> Data
-    
+
     var epoch: DiMLS.EpochID { get }
 }
 
