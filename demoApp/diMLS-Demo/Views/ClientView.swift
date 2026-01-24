@@ -14,8 +14,13 @@ struct ClientView: View {
     var body: some View {
         VStack {
             Text("Sender: \(client.name)")
+                .padding(5)
             ObservedGroupView(group: client.observedGroup)
+                .padding(5)
             SenderGroupView(senderGroup: client.sendGroup)
+                .padding(5)
+            ComposeView(client: client, bundle: bundle)
+                .padding(5)
             Button("Invite new member", action: inviteNew)
             Label("History", systemImage: "book")
             ScrollView {

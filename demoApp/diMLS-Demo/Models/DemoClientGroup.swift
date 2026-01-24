@@ -23,6 +23,8 @@ final class DemoClientGroup: Identifiable {
     var observedGroup: ObservedGroup
     var sendGroup: SendGroup
 
+    var errorMessage: String? = nil
+
     private(set) var history: [HistoryEntry] = []
     private(set) var queue: [QueueEntry] = []
 
@@ -54,5 +56,9 @@ final class DemoClientGroup: Identifiable {
 
     func append(historyEntry: String) {
         history.append(.init(message: historyEntry))
+    }
+
+    func show(error: String) {
+        errorMessage = error
     }
 }

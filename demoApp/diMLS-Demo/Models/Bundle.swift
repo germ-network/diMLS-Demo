@@ -139,7 +139,7 @@ final class Bundle {
         return Self.names[index]
     }
 
-    func encrypt(message: String) throws {
+    func encryptAndSend(message: String, client: DemoClientGroup) throws {
 
     }
 
