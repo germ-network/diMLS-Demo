@@ -270,6 +270,12 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
 
     }
 
+    public var recipients: [C] {
+        get throws {
+            try mlsGroup.recipients().map { try C(encoded: $0) }
+        }
+    }
+
     public struct Archive: Sendable, Codable {
         let mlsGroup: M.SenderGroup.Archive
         let correspondingRecipientEpoch: [DiMLS.ReferenceID: UInt64]

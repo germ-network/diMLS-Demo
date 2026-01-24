@@ -22,12 +22,23 @@ final class Bundle {
         do {
             let client = try DemoClient.create(credential: .mock())
             let group = try client.createGroup()
+            let name = Self.names[0]
 
             let member = DemoClientGroup(
                 id: .init(),
-                name: Self.names[0],
+                name: name,
                 client: client,
-                group: group
+                group: group,
+                observedGroup: .init(
+                    members: [
+                        .init(
+                            referenceId: client.credential.referenceId,
+                            name: name,
+                            state: .joined
+                        )
+                    ]
+                ),
+                sendGroup: .init(recipients: [])
             )
             clients = [member]
         } catch {
@@ -91,9 +102,16 @@ final class Bundle {
             id: .init(),
             name: nextName(),
             client: newClient,
-            group: newDiGroup
+            group: newDiGroup,
+            //need the bundle to be appended to setup
+            observedGroup: .init(members: []),
+            sendGroup: .init(recipients: [])
         )
         clients.append(newMember)
+        try update()
+
+        client.append(historyEntry: "invited \(newMember.name)")
+        newMember.append(historyEntry: "invited by \(client.name)")
     }
 
     private func createSendChannel(client: DemoClientGroup) throws {
@@ -106,41 +124,37 @@ final class Bundle {
                 }
                 .expectOne
                 .client
-                .currentKeyPackage
+                .currentKeyPackage.keyPackage
         }
 
         try client.group.setupChannel(
             myCredential: client.client.credential,
             members: members,
-            keys: keyPackages
+            keys: keys
         )
-    }
-
-    private func client(referenceId: DiMLS) throws {
-
     }
 
     private func nextName() -> String {
         let index = clients.count % Self.names.count
         return Self.names[index]
     }
-}
 
-typealias DemoClient = DiMLSPrototype<TieredCredential, MlsRsSendGroup>
+    func encrypt(message: String) throws {
 
-@Observable
-final class DemoClientGroup: Identifiable {
-    let id: UUID
-    let name: String
+    }
 
-    let client: DemoClient
-    let group: DemoClient.Group
+    func name(referenceId: DiMLS.ReferenceID) throws -> String {
+        try clients
+            .filter { $0.client.credential.referenceId == referenceId }
+            .expectOne
+            .name
+    }
 
-    init(id: UUID, name: String, client: DemoClient, group: DemoClient.Group) {
-        self.id = id
-        self.name = name
-        self.client = client
-        self.group = group
+    func update() throws {
+        for client in clients {
+            client.observedGroup = try observedGroup(group: client.group)
+            client.sendGroup = try senderGroup(group: client.group)
+        }
     }
 }
 
