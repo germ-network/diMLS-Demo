@@ -5,6 +5,7 @@
 //  Created by Mark @ Germ on 1/23/26.
 //
 
+import DistributedMLS
 import PrototypeDiMLS
 import SwiftUI
 
@@ -62,8 +63,64 @@ final class DemoClientGroup: Identifiable {
     func show(error: String) {
         errorMessage = error
     }
-    
-    func process(message: QueueEntry) throws {
-        
+
+    //need bundle to look up name
+    func process(message: QueueEntry, bundle: Bundle) throws {
+
+        let plaintext: Data
+        let sender: TieredCredential
+        let commitResult: DiMLS.CommitResult<TieredCredential>?
+        do {
+            let result = try group.received(
+                ciphertext: message.ciphertext,
+                senderHint: nil
+            )
+            sender = try TieredCredential(encoded: result.appPlaintext.sender)
+            plaintext = result.appPlaintext.application
+            commitResult = result.commitResult
+        } catch {
+            let (_, result) = try client.process(
+                wireWelcome: message.ciphertext,
+                keyPackageId: nil,
+                knownDependencies: []
+            )
+            guard result.diWelcome.diGroupId == group.diGroupId else {
+                throw PrototypeDiGroupError.generic("group id mismatch")
+            }
+            guard let privateMessage = result.appPrivateMessage else {
+                return
+            }
+            plaintext =
+                try group
+                .received(privateMessage: privateMessage).application
+
+            sender = result.sender
+            commitResult = nil
+        }
+        let senderName = try bundle.name(referenceId: sender.referenceId)
+        if let textContent = String(data: plaintext, encoding: .utf8) {
+            history
+                .append(
+                    .init(
+                        message: "Received \(textContent) from \(senderName)"
+                    )
+                )
+        }
+
+        if let commitResult {
+            if !commitResult.added.isEmpty {
+                let names = try commitResult.added.map(\.referenceId)
+                    .map { try bundle.name(referenceId: $0) }
+
+                history
+                    .append(
+                        .init(
+                            message:
+                                "Observed \(senderName) add members \(names.joined(separator: ", "))"
+                        )
+                    )
+            }
+        }
+        queue = queue.filter { $0.id != message.id }
     }
 }

@@ -204,6 +204,7 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
         }
 
         //should only be from the sender
+        //this really should actually check the index
         guard
             try assignedSender
                 .basicCredential().tryUnwrap
@@ -213,7 +214,11 @@ public final class MlsRsReceiveGroup: ReceiveGroupInterface {
             throw PrototypeDiGroupError.generic("not assigned sender")
         }
 
-        return .init(application: data, authenticating: authenticatedData)
+        return .init(
+            application: data,
+            authenticating: authenticatedData,
+            sender: try sender.basicCredential().tryUnwrap
+        )
     }
 
     var assignedSender: SigningIdentityFfi {

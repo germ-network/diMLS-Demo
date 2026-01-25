@@ -139,22 +139,26 @@ final class Bundle {
         return Self.names[index]
     }
 
-    func encryptAndSend(message: String, sender: DemoClientGroup) throws  {
+    func encryptAndSend(message: String, sender: DemoClientGroup) throws {
+        if sender.group.needsSendChannelSetup {
+            try createSendChannel(client: sender)
+        }
+
         let encryptOutputs = try sender.group.encryptWithCommits(
             plaintext: message.utf8Data,
             authenticating: .init(),
             staplingCommit: true
         )
-        
+
         guard !encryptOutputs.isEmpty else {
             sender.show(error: "no recipients in the send group")
             return
         }
-        
+
         var recipients = [String]()
         for (credential, output) in encryptOutputs {
             let recipient = try client(referenceId: credential.referenceId)
-            
+
             recipient.queue.append(
                 .init(
                     sender: sender.name,
@@ -185,10 +189,10 @@ final class Bundle {
             client.sendGroup = try senderGroup(group: client.group)
         }
     }
-    
+
     private func client(referenceId: DiMLS.ReferenceID) throws -> DemoClientGroup {
         try clients
-            .filter{$0.client.credential.referenceId == referenceId}
+            .filter { $0.client.credential.referenceId == referenceId }
             .expectOne
     }
 }

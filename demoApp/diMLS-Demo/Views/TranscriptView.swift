@@ -9,7 +9,7 @@ import SwiftUI
 
 struct HistoryView: View {
     let client: DemoClientGroup
-    
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading) {

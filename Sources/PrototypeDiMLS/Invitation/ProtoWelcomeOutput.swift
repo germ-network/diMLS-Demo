@@ -10,8 +10,8 @@ import Foundation
 
 extension DiMLSPrototype.Group {
     public struct ProtoWelcomeOutput {
-        let diWelcome: DiPrototypeWelcome.WireFormat
-        let sender: C
+        public let diWelcome: DiPrototypeWelcome.WireFormat
+        public let sender: C
         let groupArchive: Receiver.Archive
         let welcomeEpoch: DiMLS.EpochID
         public let appPrivateMessage: Data?  //still needs to be run through the synch ratchet
