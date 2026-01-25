@@ -23,12 +23,13 @@ struct ClientView: View {
                 .padding(5)
             Button("Invite new member", action: inviteNew)
             Label("History", systemImage: "book")
-            ScrollView {
-                VStack(alignment: .leading) {
-                    ForEach(client.history) {
-                        Text($0.message)
-                    }
-                }
+            HStack {
+                HistoryView(client: client)
+                    .padding(.trailing)
+                QueueView(client: client, bundle: bundle)
+            }
+            if let errorMessage = client.errorMessage {
+                Text("Error: \(errorMessage)")
             }
         }
     }

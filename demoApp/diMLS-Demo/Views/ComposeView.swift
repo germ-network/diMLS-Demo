@@ -25,7 +25,7 @@ struct ComposeView: View {
         let message = textField
         textField = ""
         do {
-            try bundle.encryptAndSend(message: message, client: client)
+            try bundle.encryptAndSend(message: message, sender: client)
         } catch {
             print("error sending: \(error)")
             client.show(error: "error sending: \(error)")

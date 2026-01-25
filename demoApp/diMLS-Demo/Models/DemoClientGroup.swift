@@ -26,7 +26,7 @@ final class DemoClientGroup: Identifiable {
     var errorMessage: String? = nil
 
     private(set) var history: [HistoryEntry] = []
-    private(set) var queue: [QueueEntry] = []
+    var queue: [QueueEntry] = []
 
     init(
         id: UUID,
@@ -51,6 +51,7 @@ final class DemoClientGroup: Identifiable {
 
     struct QueueEntry: Identifiable {
         let id = UUID()
+        let sender: String
         let ciphertext: Data
     }
 
@@ -60,5 +61,9 @@ final class DemoClientGroup: Identifiable {
 
     func show(error: String) {
         errorMessage = error
+    }
+    
+    func process(message: QueueEntry) throws {
+        
     }
 }

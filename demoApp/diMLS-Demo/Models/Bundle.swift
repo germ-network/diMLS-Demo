@@ -139,8 +139,37 @@ final class Bundle {
         return Self.names[index]
     }
 
-    func encryptAndSend(message: String, client: DemoClientGroup) throws {
-
+    func encryptAndSend(message: String, sender: DemoClientGroup) throws  {
+        let encryptOutputs = try sender.group.encryptWithCommits(
+            plaintext: message.utf8Data,
+            authenticating: .init(),
+            staplingCommit: true
+        )
+        
+        guard !encryptOutputs.isEmpty else {
+            sender.show(error: "no recipients in the send group")
+            return
+        }
+        
+        var recipients = [String]()
+        for (credential, output) in encryptOutputs {
+            let recipient = try client(referenceId: credential.referenceId)
+            
+            recipient.queue.append(
+                .init(
+                    sender: sender.name,
+                    ciphertext: output.privateMessage
+                )
+            )
+            recipient
+                .append(historyEntry: "received ciphertext from \(sender.name)")
+            recipients.append(recipient.name)
+        }
+        sender
+            .append(
+                historyEntry: "Encrypted \"\(message)\" to \(recipients.joined(separator: ", "))"
+            )
+        try update()
     }
 
     func name(referenceId: DiMLS.ReferenceID) throws -> String {
@@ -155,6 +184,12 @@ final class Bundle {
             client.observedGroup = try observedGroup(group: client.group)
             client.sendGroup = try senderGroup(group: client.group)
         }
+    }
+    
+    private func client(referenceId: DiMLS.ReferenceID) throws -> DemoClientGroup {
+        try clients
+            .filter{$0.client.credential.referenceId == referenceId}
+            .expectOne
     }
 }
 
