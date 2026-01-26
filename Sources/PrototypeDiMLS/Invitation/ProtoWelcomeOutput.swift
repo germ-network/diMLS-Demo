@@ -12,6 +12,7 @@ extension DiMLSPrototype.Group {
     public struct ProtoWelcomeOutput {
         public let diWelcome: DiPrototypeWelcome.WireFormat
         public let sender: C
+        public let recipients: [C]
         let groupArchive: Receiver.Archive
         let welcomeEpoch: DiMLS.EpochID
         public let appPrivateMessage: Data?  //still needs to be run through the synch ratchet
@@ -31,22 +32,31 @@ extension DiMLSPrototype.Group.ProtoWelcomeOutput: WelcomeOutputInterface {
         }
     }
 
-    public var membershipEpoch: DiMLS.TotalGroup<C>.Membership.Epoch {
-        get throws {
-            let dependencies: [DiMLS.ReferenceID: DiMLS.EpochID] = {
-                if let dependency = diWelcome.dependency {
-                    [dependency.pskSource: dependency.epoch]
-                } else {
-                    [:]
-                }
-            }()
-
-            return .init(
-                epoch: welcomeEpoch,
-                senderCredential: try C(encoded: groupArchive.mlsGroup.sender),
-                newDependencies: dependencies,
-                baseDependencies: dependencies
-            )
+    public func membershipEpoch(
+        myCredential: C
+    ) throws -> DiMLS.TotalGroup<C>.Membership.Epoch {
+        let dependencies: [DiMLS.ReferenceID: DiMLS.EpochID] = {
+            if let dependency = diWelcome.dependency {
+                [dependency.pskSource: dependency.epoch]
+            } else {
+                [:]
+            }
+        }()
+        var recipientsAcks = recipients.map {
+            DiMLS.TotalGroup.Membership.Epoch
+                .Recipient(
+                    credential: $0,
+                    acknowledged: $0 == myCredential
+                )
         }
+
+        return .init(
+            epoch: welcomeEpoch,
+            senderCredential: try C(encoded: groupArchive.mlsGroup.sender),
+            recipients: recipientsAcks,
+            keyedDependency: keyedDependency,
+            newDependencies: dependencies,
+            baseDependencies: dependencies
+        )
     }
 }

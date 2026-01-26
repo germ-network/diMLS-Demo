@@ -136,7 +136,8 @@ public final class TestBundle<Client: DiMLS.Client> {
                         knownDependencies: [dependency],
                         expecting: .init(
                             application: joinAppMessage,
-                            authenticating: .init()
+                            authenticating: .init(),
+                            sender: newCredential.encoded
                         )
                     )
                 }
@@ -155,7 +156,8 @@ public final class TestBundle<Client: DiMLS.Client> {
                 knownDependencies: [dependency],
                 expecting: .init(
                     application: joinAppMessage,
-                    authenticating: .init()
+                    authenticating: .init(),
+                    sender: newCredential.encoded
                 )
             )
 
@@ -191,7 +193,9 @@ public struct TestClient<C: DiMLS.Client> {
             knownDependencies: knownDependencies
         )
 
-        let result = try group.received(welcome: welcomeOutput)
+        let result = try group.received(
+            welcome: welcomeOutput,
+            myCredential: client.credential)
         #expect(result == expecting)
     }
 }

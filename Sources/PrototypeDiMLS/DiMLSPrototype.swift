@@ -137,6 +137,7 @@ extension DiMLSPrototype: DiMLS.Client {
             .init(
                 diWelcome: diWelcome,
                 sender: sender,
+                recipients: try groupArchive.recipients.map { try C(encoded: $0) },
                 groupArchive: .init(
                     referenceId: sender.referenceId,
                     mlsGroup: groupArchive,
