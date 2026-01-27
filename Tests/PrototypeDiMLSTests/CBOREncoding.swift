@@ -50,12 +50,14 @@ struct Test {
 
     @Test(
         "Test DiPrototypeWelcome encode",
-        arguments: [nil, DiMLS.Dependency.mock()]
+        arguments: [[], [DiMLS.Dependency.mock()]]
     )
     func testDiPrototypeWelcome(
-        _ dependency: DiMLS.Dependency?
+        dependencies: [DiMLS.Dependency]
     ) throws {
-        let welcome = DiPrototypeWelcome.WireFormat.mock(dependency: dependency)
+        let welcome = DiPrototypeWelcome.WireFormat.mock(
+            dependencies: dependencies
+        )
 
         //test as the parent enum
         let controlMessage = ControlMessageState.WireFormat.welcome(welcome)
@@ -70,17 +72,12 @@ struct Test {
         #expect(wireFormat.mlsWelcome == welcome.mlsWelcome)
         #expect(wireFormat.signature == welcome.signature)
 
-        if let dependency {
-            let decoded = try #require(wireFormat.dependency)
-            #expect(decoded.epoch == dependency.epoch)
-            #expect(decoded.pskSource == dependency.pskSource)
-        }
     }
 
     @Test func testStapledMessage() throws {
         let stapledMessage = StapledMessage(
             appMessage: .mock(),
-            control: .welcome(.mock(dependency: nil))
+            control: .welcome(.mock(dependencies: []))
         )
         let encoded = stapledMessage.encode(options: .init())
         let decoded = try StapledMessage(cbor: .init(encoded))
@@ -100,12 +97,12 @@ extension DiMLS.Dependency {
 }
 
 extension DiPrototypeWelcome.WireFormat {
-    static func mock(dependency: DiMLS.Dependency?) -> DiPrototypeWelcome.WireFormat {
+    static func mock(dependencies: [DiMLS.Dependency]) -> DiPrototypeWelcome.WireFormat {
         .init(
             diGroupId: .mock(),
             joinedMembers: .mock(),
             mlsWelcome: .mock(),
-            dependency: dependency,
+            dependencies: dependencies,
             signature: .mock()
         )
     }

@@ -112,7 +112,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
             .create(
                 myCredential: myCredential.encoded,
                 adding: [],
-                dependency: nil
+                dependencies: []
             )
         assert(welcome == nil)
 
@@ -193,23 +193,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     }
 
     public func prepareCommit() throws -> DiMLS.CommitInput<Credential> {
-        assert(pendingState.commitNeeded)
-        var result = DiMLS.CommitInput<Credential>()
-        //first follow remote ops
-        //TODO
-
-        //then perform own actions if not redundant
-        for action in pendingState.pendingLocalOps {
-            result.localOps.insert(action)
-        }
-
-        //inject causal dependency if needed
-        //TODO
-
-        //broadcast new keys if necessary
-        //TODO
-
-        return result
+        try pendingState.prepareCommit()
     }
 }
 

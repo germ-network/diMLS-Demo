@@ -93,16 +93,13 @@ extension DiMLSPrototype: DiMLS.Client {
 
         //prototype shadow of reading the psk id's from the welcome so we
         //can preload the corresponding psk
-        let keyedDependency: DiMLS.KeyedDependency? = try {
-            guard let dependency = diWelcome.dependency else {
-                return nil
-            }
-            return
+        let keyedDependencies = try diWelcome.dependencies
+            .map { dependency in
                 try knownDependencies
-                .filter { $0.dependency == dependency }
-                .first
-                .tryUnwrap
-        }()
+                    .filter { $0.dependency == dependency }
+                    .first
+                    .tryUnwrap
+            }
 
         let (_keyPackageId, groupArchive, epoch, dependencyKey, headerKey) =
             try mainInvitation
@@ -111,26 +108,18 @@ extension DiMLSPrototype: DiMLS.Client {
                 keyPackageId: keyPackageId,
                 //use the groupId as context
                 diGroupContext: diWelcome.diGroupId,
-                keyedDependency: keyedDependency
+                keyedDependencies: keyedDependencies
             )
         assert(_keyPackageId == keyPackageId)
 
         let sender = try C(encoded: groupArchive.sender)
-        let nextDependency: DiMLS.KeyedDependency? = {
-            //if this welcome is not dependent on an add, it is the basis for
-            //a dependency
-            guard diWelcome.dependency == nil else {
-                return nil
-            }
-
-            return .init(
-                dependency: .init(
-                    pskSource: sender.referenceId,
-                    epoch: epoch
-                ),
-                keyData: dependencyKey
-            )
-        }()
+        let nextDependency: DiMLS.KeyedDependency = .init(
+            dependency: .init(
+                pskSource: sender.referenceId,
+                epoch: epoch
+            ),
+            keyData: dependencyKey
+        )
 
         return (
             keyPackageId,

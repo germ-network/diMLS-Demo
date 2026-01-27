@@ -19,7 +19,7 @@ public final class SendGroupMLSSender {
     public static func create(
         myCredential: Data,
         adding: [Data],
-        dependency: DiMLS.KeyedDependency?
+        dependencies: [DiMLS.KeyedDependency]
     ) throws -> (Archive, welcome: Data?, epoch: UInt64) {
         let remoteMembers =
             try adding
@@ -63,7 +63,7 @@ public final class SendGroupMLSSender {
             )
         }
 
-        if let dependency {
+        for dependency in dependencies {
             try mlsGroup.propose(
                 psk: .init(keyedDependency: dependency),
                 managedStore: newClient.managedStore.preSharedKey
@@ -385,9 +385,15 @@ extension DiMLS.Dependency: @retroactive CBOREncodable {
         ]
     }
 
-    init(cbor: Data) throws {
-        let decoded = try CBOR.decode(.init(cbor))
-        guard case .array(let array) = decoded else {
+    init(cborEncoded: Data) throws {
+        try self.init(
+            cbor: try CBOR.decode(.init(cborEncoded)).tryUnwrap
+        )
+
+    }
+
+    init(cbor: CBOR) throws {
+        guard case .array(let array) = cbor else {
             throw CBORUsageError.incorrectDecodeType
         }
         guard array.count == 2 else {

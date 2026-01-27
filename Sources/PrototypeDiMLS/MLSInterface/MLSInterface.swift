@@ -63,7 +63,7 @@ public protocol SendGroupInvitation: Archivable {
         welcome: Data,
         keyPackageId: DiMLS.KeyPackageId?,
         diGroupContext: Data,
-        keyedDependency: DiMLS.KeyedDependency?
+        keyedDependencies: [DiMLS.KeyedDependency]
     ) throws -> (
         DiMLS.KeyPackageId,
         ReceiveGroup.Archive,
@@ -83,7 +83,7 @@ public protocol SenderGroupInterface {
     static func create(
         myCredential: Data,
         adding: [Data],
-        dependency: DiMLS.KeyedDependency?
+        dependencies: [DiMLS.KeyedDependency]
     ) throws -> (Archive, welcome: Data?, epoch: UInt64)
 
     // application messages only

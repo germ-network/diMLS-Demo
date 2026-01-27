@@ -35,13 +35,11 @@ extension DiMLSPrototype.Group.ProtoWelcomeOutput: WelcomeOutputInterface {
     public func membershipEpoch(
         myCredential: C
     ) throws -> DiMLS.TotalGroup<C>.Membership.Epoch {
-        let dependencies: [DiMLS.ReferenceID: DiMLS.EpochID] = {
-            if let dependency = diWelcome.dependency {
-                [dependency.pskSource: dependency.epoch]
-            } else {
-                [:]
+
+        let dependencies: [DiMLS.ReferenceID: DiMLS.EpochID] = diWelcome.dependencies
+            .reduce(into: [:]) { result, dependency in
+                result[dependency.pskSource] = dependency.epoch
             }
-        }()
         var recipientsAcks = recipients.map {
             DiMLS.TotalGroup.Membership.Epoch
                 .Recipient(

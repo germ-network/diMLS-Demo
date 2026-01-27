@@ -59,18 +59,19 @@ final class Bundle {
         }
     }
 
-    func inviteNew(from client: DemoClientGroup) throws {
-        if client.group.needsSendChannelSetup {
-            try createSendChannel(client: client)
-        }
+    func inviteNew(from sender: DemoClientGroup) throws {
 
         let newClient = try DemoClient.create(credential: .mock())
         let (newKpkgId, newKeyPackage) = try newClient.currentKeyPackage
 
-        try client.group.stageAdd(member: newKeyPackage)
+        try sender.group.stageAdd(member: newKeyPackage)
 
-        let welcomeAppmessage = "introducing \(nextName)".utf8Data
-        let encryptOutputs = try client.group.encryptWithCommits(
+        if sender.group.needsSendChannelSetup {
+            try createSendChannel(client: sender)
+        }
+
+        let welcomeAppmessage = "introducing \(nextName())".utf8Data
+        let encryptOutputs = try sender.group.encryptWithCommits(
             plaintext: welcomeAppmessage,
             authenticating: .init(),
             staplingCommit: true
@@ -78,11 +79,26 @@ final class Bundle {
 
         let newMemberChannel = try encryptOutputs[newClient.credential].tryUnwrap
 
+        //load the other commits or welcomes
+        for (key, channel) in encryptOutputs {
+            guard key != newClient.credential else {
+                continue
+            }
+            let recipient = clients.filter { $0.client.credential == key }
+                .expectOne
+            recipient.queue.append(
+                .init(
+                    sender: sender.name,
+                    ciphertext: channel.privateMessage
+                )
+            )
+        }
+
         //new member starts receiving
         let (_, welcomeOutput) = try newClient.process(
             wireWelcome: newMemberChannel.privateMessage,
             keyPackageId: newKpkgId,
-            knownDependencies: []
+            knownDependencies: []  //new member has no dependency before being added
         )
 
         let dependency = try welcomeOutput.keyedDependency.tryUnwrap
@@ -110,8 +126,8 @@ final class Bundle {
         clients.append(newMember)
         try update()
 
-        client.append(historyEntry: "invited \(newMember.name)")
-        newMember.append(historyEntry: "invited by \(client.name)")
+        sender.append(historyEntry: "invited \(newMember.name)")
+        newMember.append(historyEntry: "invited by \(sender.name)")
     }
 
     private func createSendChannel(client: DemoClientGroup) throws {
