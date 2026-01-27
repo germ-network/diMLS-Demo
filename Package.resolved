@@ -1,13 +1,13 @@
 {
-  "originHash" : "ab83b88a64638774af4279fb142532c6eac9c8de9144b9c97da06b3df8571c9b",
+  "originHash" : "bd1dab16c2d36cb54416854eda2418ac03533efe7c5719fe135e9466413e5e39",
   "pins" : [
     {
       "identity" : "distributedmls",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/germ-network/DistributedMLS.git",
       "state" : {
-        "branch" : "mark/buildout",
-        "revision" : "30e9942a87a7d9945490a33b889b81aeae6c7eb9"
+        "branch" : "mark/add",
+        "revision" : "cb65db94412f57e6e32e44e364b894de1db09b0d"
       }
     },
     {

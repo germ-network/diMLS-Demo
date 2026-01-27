@@ -24,10 +24,10 @@ let package = Package(
         ),
         .package(
             url: "https://github.com/germ-network/DistributedMLS.git",
-            branch: "mark/buildout"
+            branch: "mark/add"
         ),
         //for local dev
-        //            .package(path: "../DistributedMLS"),
+        //        .package(path: "../DistributedMLS"),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
