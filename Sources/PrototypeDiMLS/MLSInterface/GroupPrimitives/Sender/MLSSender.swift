@@ -19,7 +19,7 @@ public final class SendGroupMLSSender {
     public static func create(
         myCredential: Data,
         adding: [Data],
-        dependencies: [DiMLS.KeyedDependency]
+        dependency: DiMLS.KeyedDependency?
     ) throws -> (Archive, welcome: Data?, epoch: UInt64) {
         let remoteMembers =
             try adding
@@ -63,7 +63,7 @@ public final class SendGroupMLSSender {
             )
         }
 
-        for dependency in dependencies {
+        if let dependency {
             try mlsGroup.propose(
                 psk: .init(keyedDependency: dependency),
                 managedStore: newClient.managedStore.preSharedKey

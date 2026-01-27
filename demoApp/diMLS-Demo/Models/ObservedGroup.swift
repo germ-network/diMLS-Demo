@@ -25,6 +25,7 @@ import SwiftUI
         var id: Data { referenceId }
         enum State: Equatable {
             case invited
+            case known
             case joined
         }
     }
@@ -48,6 +49,8 @@ extension Bundle {
                         .joined
                     case .invited:
                         .invited
+                    case .known:
+                        .known
                     }
                 return .init(
                     referenceId: key,

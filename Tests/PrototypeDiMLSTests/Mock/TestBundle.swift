@@ -95,18 +95,26 @@ public final class TestBundle<Client: DiMLS.Client> {
         //decoupled send group creation from encryption path
         assert(newDiGroup.needsSendChannelSetup)
 
-        let createMembers = try newDiGroup.prepareSendChannelSetup()
+        let snapshot = try newDiGroup.prepareSendChannelSetup()
 
         try newDiGroup
             .setupChannel(
-                myCredential: newClient.credential,
-                members: createMembers,
-                keys: createMembers.mapValues { participant in
-                    try members[participant.referenceId]
-                        .tryUnwrap
-                        .client.currentKeyPackage.keyPackage
-
-                }
+                input: .init(
+                    snapshotId: snapshot.id,
+                    diGroupID: snapshot.diGroupID,
+                    myCredential: newClient.credential,
+                    remotes: snapshot.remotes.reduce(into: [:]) {
+                        result,
+                        remote in
+                        result[remote.key] = .init(
+                            keyPackage: try members[remote.key]
+                                .tryUnwrap
+                                .client.currentKeyPackage.keyPackage,
+                            theirEpoch: remote.value.epoch
+                        )
+                    },
+                    dependency: snapshot.dependency
+                )
             )
 
         var joined: [Client.Credential: Data] = [:]
@@ -130,8 +138,8 @@ public final class TestBundle<Client: DiMLS.Client> {
             if credential != firstClientCredential {
                 //needs to process the add from first
 
-                await #expect(throws: (any Error).self) {
-                    try await member.received(
+                #expect(throws: (any Error).self) {
+                    try member.received(
                         wireWelcome: channel.privateMessage,
                         knownDependencies: [dependency],
                         expecting: .init(

@@ -112,12 +112,12 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
     public static func create(
         input: SendChannelInputs<C>,
         identityProvider: DiMLS.TotalGroup<C>.PrototypeSenderView,
-        dependencies: [DiMLS.KeyedDependency]
+        dependency: DiMLS.KeyedDependency?
     ) throws -> Archive {
         let (sendingGroupArchive, _welcome, currentEpoch) = try M.SenderGroup.create(
             myCredential: input.myCredential.encoded,
             adding: input.remotes.values.map { $0.keyPackage.keyPackage },
-            dependencies: dependencies
+            dependency: dependency
         )
 
         let welcome = try _welcome.tryUnwrap
@@ -135,7 +135,7 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
                             diGroupId: input.diGroupID,
                             joinedMembers: input.correspondingRecipientEpoch,
                             mlsWelcome: welcome,
-                            dependencies: dependencies.map(\.dependency),
+                            dependency: dependency?.dependency,
                             recipientInitKeyData: initKey,
                             recipientInfo: $0.keyPackage.credential.referenceId,
                             epoch: currentEpoch
@@ -187,7 +187,7 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
                         diGroupId: diGroupId,
                         joinedMembers: correspondingRecipientEpoch,
                         mlsWelcome: welcomeMessage,
-                        dependencies: [],
+                        dependency: nil,
                         recipientInitKeyData: try M.initKeyDataFrom(keyPackage: remote.keyPackage),
                         recipientInfo: remote.credential.referenceId,
                         epoch: epoch

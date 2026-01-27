@@ -74,7 +74,7 @@ extension DiMLS.TotalGroup.PrototypeSenderView: IdentityProviderProtocol {
         let membership = try diGroupState.members[referenceId].tryUnwrap
         //if not joined, accept any credential
         switch membership {
-        case .invited:  //allow any
+        case .invited, .known:  //allow any
             return
         case .claimed(let epochs):
             let credentials = epochs.map(\.senderCredential)

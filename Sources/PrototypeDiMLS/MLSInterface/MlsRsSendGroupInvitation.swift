@@ -113,7 +113,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
         welcome: Data,
         keyPackageId: DiMLS.KeyPackageId?,
         diGroupContext: Data,
-        keyedDependencies: [DiMLS.KeyedDependency]
+        keyedDependency: DiMLS.KeyedDependency?
     ) throws -> (
         DiMLS.KeyPackageId,
         MlsRsReceiveGroup.Archive,
@@ -127,7 +127,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
                 keyPackageId: keyPackageId,
                 privateKeyPackage: try privateKeyPackages[keyPackageId].tryUnwrap,
                 diGroupContext: diGroupContext,
-                keyedDependencies: keyedDependencies
+                keyedDependency: keyedDependency
             )
 
             return (keyPackageId, groupArchive, epoch, dependencyKey, headerKey)
@@ -139,7 +139,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
                         keyPackageId: key,
                         privateKeyPackage: value,
                         diGroupContext: diGroupContext,
-                        keyedDependencies: keyedDependencies
+                        keyedDependency: keyedDependency
                     )
                     return (key, groupArchive, epoch, dependencyKey, headerKey)
                 } catch {
@@ -156,7 +156,7 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
         keyPackageId: DiMLS.KeyPackageId,
         privateKeyPackage: PrivateKeyPackage,
         diGroupContext: Data,
-        keyedDependencies: [DiMLS.KeyedDependency]
+        keyedDependency: DiMLS.KeyedDependency?
     ) throws -> (
         MlsRsReceiveGroup.Archive,
         DiMLS.EpochID,
@@ -170,9 +170,9 @@ public final class MlsRsSendGroupInvitation: SendGroupInvitation {
             identityProvider: PermissiveIdentityProvider()
         )
 
-        for dependency in keyedDependencies {
+        if let keyedDependency {
             let basicDependency = try BasicMLSCommitInput.IdentifiedPSK(
-                keyedDependency: dependency
+                keyedDependency: keyedDependency
             )
             try client.managedStore.preSharedKey.insert(
                 keyId: basicDependency.id,

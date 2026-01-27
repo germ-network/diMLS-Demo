@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/germ-network/DistributedMLS.git",
       "state" : {
-        "branch" : "mark/buildout",
-        "revision" : "34faf8a76bc8c33b7911c04f91417b8aae675f2f"
+        "branch" : "mark/add",
+        "revision" : "cb65db94412f57e6e32e44e364b894de1db09b0d"
       }
     },
     {

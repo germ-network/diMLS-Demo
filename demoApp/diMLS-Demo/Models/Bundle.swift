@@ -131,22 +131,32 @@ final class Bundle {
     }
 
     private func createSendChannel(client: DemoClientGroup) throws {
-        let members = try client.group.prepareSendChannelSetup()
-
-        let keys = try members.mapValues { participant in
-            try clients
-                .filter {
-                    $0.client.credential.referenceId == participant.referenceId
-                }
-                .expectOne
-                .client
-                .currentKeyPackage.keyPackage
-        }
+        let snapshot = try client.group.prepareSendChannelSetup()
 
         try client.group.setupChannel(
-            myCredential: client.client.credential,
-            members: members,
-            keys: keys
+            input: .init(
+                snapshotId: snapshot.id,
+                diGroupID: snapshot.diGroupID,
+                myCredential: client.client.credential,
+                remotes: snapshot.remotes.reduce(into: [:]) {
+                    result,
+                    remote in
+                    let keyPackage =
+                        try clients
+                        .filter {
+                            $0.client.credential.referenceId == remote.key
+                        }
+                        .expectOne
+                        .client
+                        .currentKeyPackage.keyPackage
+
+                    result[remote.key] = .init(
+                        keyPackage: keyPackage,
+                        theirEpoch: remote.value.epoch
+                    )
+                },
+                dependency: snapshot.dependency
+            )
         )
     }
 

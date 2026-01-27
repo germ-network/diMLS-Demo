@@ -23,7 +23,7 @@ public struct DiPrototypeWelcome: Sendable {
         //what epoch of their send group corresponds to the Credential
         public let joinedMembers: [DiMLS.ReferenceID: UInt64]
         public let mlsWelcome: Data
-        public let dependencies: [DiMLS.Dependency]
+        public let dependency: DiMLS.Dependency?
         //with a deterministic encoding, we can sign over the previous with
         //the MLS signing key
         public let signature: Data
@@ -46,7 +46,7 @@ public struct DiPrototypeWelcome: Sendable {
         diGroupId: Data,
         joinedMembers: [DiMLS.ReferenceID: UInt64],
         mlsWelcome: Data,
-        dependencies: [DiMLS.Dependency],
+        dependency: DiMLS.Dependency?,
         recipientInitKeyData: Data,
         recipientInfo: Data,
         epoch: UInt64
@@ -56,7 +56,7 @@ public struct DiPrototypeWelcome: Sendable {
                 diGroupId: diGroupId,
                 joinedMembers: joinedMembers,
                 mlsWelcome: mlsWelcome,
-                dependencies: dependencies,
+                dependency: dependency,
                 //todo: fill in this signature
                 signature: .init()
             ),
@@ -121,12 +121,12 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
             joinedMembers.toCBOR(),
             .byteString(.init(mlsWelcome)),
             .byteString(.init(signature)),
-            .array(dependencies.map { $0.toCBOR(options: .init()) }),
+            [dependency].compactMap(\.self).toCBOR(),
         ]
     }
 
     init(intermediateCbor: [CBOR]) throws {
-        guard intermediateCbor.count == 4 || intermediateCbor.count == 5 else {
+        guard intermediateCbor.count == 5 else {
             throw CBORUsageError.incorrectDecodeType
         }
         guard case .byteString(let diGroupIdCBOR) = intermediateCbor[0] else {
@@ -141,25 +141,23 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
         guard case .byteString(let signature) = intermediateCbor[3] else {
             throw CBORUsageError.incorrectDecodeType
         }
-
-        let dependencies: [DiMLS.Dependency]
-        if intermediateCbor.count == 4 {
-            dependencies = []
-        } else if intermediateCbor.count == 5 {
-            guard case .array(let array) = intermediateCbor[4] else {
-                throw CBORUsageError.incorrectDecodeType
-            }
-
-            dependencies = try array.map { try .init(cbor: $0) }
-        } else {
+        guard case .array(let array) = intermediateCbor[4] else {
             throw CBORUsageError.incorrectDecodeType
+        }
+
+        let dependency: DiMLS.Dependency?
+        if array.isEmpty {
+            dependency = nil
+        } else {
+            let dependencyEncoded = try array.expectOne
+            dependency = try .init(cbor: dependencyEncoded)
         }
 
         self.init(
             diGroupId: .init(diGroupIdCBOR),
             joinedMembers: try .init(cborMap: innerMap),
             mlsWelcome: .init(mlsWelcome),
-            dependencies: dependencies,
+            dependency: dependency,
             signature: .init(signature)
         )
     }

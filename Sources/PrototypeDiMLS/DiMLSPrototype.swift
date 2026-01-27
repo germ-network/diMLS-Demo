@@ -93,13 +93,17 @@ extension DiMLSPrototype: DiMLS.Client {
 
         //prototype shadow of reading the psk id's from the welcome so we
         //can preload the corresponding psk
-        let keyedDependencies = try diWelcome.dependencies
-            .map { dependency in
-                try knownDependencies
-                    .filter { $0.dependency == dependency }
-                    .first
-                    .tryUnwrap
+        let keyedDependency: DiMLS.KeyedDependency? = try {
+            guard let dependency = diWelcome.dependency else {
+                return nil
             }
+
+            return
+                try knownDependencies
+                .filter { $0.dependency == dependency }
+                .first
+                .tryUnwrap
+        }()
 
         let (_keyPackageId, groupArchive, epoch, dependencyKey, headerKey) =
             try mainInvitation
@@ -108,7 +112,7 @@ extension DiMLSPrototype: DiMLS.Client {
                 keyPackageId: keyPackageId,
                 //use the groupId as context
                 diGroupContext: diWelcome.diGroupId,
-                keyedDependencies: keyedDependencies
+                keyedDependency: keyedDependency
             )
         assert(_keyPackageId == keyPackageId)
 

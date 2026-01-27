@@ -77,7 +77,7 @@ extension SenderInvitation {
         mlsWelcome: Data,
         keyPackageId: DiMLS.KeyPackageId?,
         diGroupContext: Data,
-        keyedDependencies: [DiMLS.KeyedDependency]
+        keyedDependency: DiMLS.KeyedDependency?
     ) throws -> (
         DiMLS.KeyPackageId,
         M.ReceiveGroup.Archive,
@@ -90,7 +90,7 @@ extension SenderInvitation {
                 welcome: mlsWelcome,
                 keyPackageId: nil,
                 diGroupContext: diGroupContext,
-                keyedDependencies: keyedDependencies
+                keyedDependency: keyedDependency
             )
     }
 }

@@ -112,7 +112,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
             .create(
                 myCredential: myCredential.encoded,
                 adding: [],
-                dependencies: []
+                dependency: nil
             )
         assert(welcome == nil)
 
@@ -126,10 +126,23 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
                 archive: .init(
                     members: [
                         myCredential.referenceId:
-                            .create(
-                                credential: myCredential.encoded,
-                                epoch: epoch
+                            .claimed(
+                                [
+                                    .init(
+                                        epoch: epoch,
+                                        credential: myCredential.encoded,
+                                        recipients: [],
+                                        keyedDependency: nil,
+                                        newDependencies: [:],
+                                        baseDependencies: [:]
+                                    )
+                                ]
                             )
+
+                        //                            .create(
+                        //                                credential: myCredential.encoded,
+                        //                                epoch: epoch
+                        //                            )
                     ]
                 )
             ),
@@ -143,32 +156,48 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
         receivedGroup: ProtoWelcomeOutput,
         keyPackages: [ReferenceID: Data],
     ) throws -> Self {
-        let (myCredential, sender, recipients) = try M.ReceiveGroup
+        let (myCredentialData, sender, recipients) = try M.ReceiveGroup
             .createBundleFrom(
                 receivedGroup: receivedGroup.groupArchive.mlsGroup
             )
 
         let senderCredential = try C(encoded: sender)
+        let myCredential = try C(encoded: myCredentialData)
 
         var members = [DiMLS.ReferenceID: DiMLS.TotalGroup<C>.Membership.Archive]()
 
         let joinedMembers = receivedGroup.diWelcome.joinedMembers
 
+        let priorDependencies: [ReferenceID: DiMLS.EpochID] = {
+            if let dependency = receivedGroup.diWelcome.dependency {
+                [dependency.pskSource: dependency.epoch]
+            } else {
+                [:]
+            }
+        }()
+
         members[senderCredential.referenceId] =
-            .create(
-                credential: senderCredential.encoded,
-                epoch: receivedGroup.welcomeEpoch
+            .claimed(
+                [
+                    .init(
+                        epoch: receivedGroup.welcomeEpoch,
+                        credential: senderCredential.encoded,
+                        recipients:
+                            recipients
+                            .map { .init(credential: $0, acknowledged: false) },
+                        keyedDependency: receivedGroup.keyedDependency,
+                        newDependencies: priorDependencies,
+                        baseDependencies: priorDependencies
+                    )
+                ]
             )
 
+        //interesting - for now not known which peers were added this epoch
         for recipient in recipients {
             let credential = try C(encoded: recipient)
             assert(members[credential.referenceId] == nil)
             if let epoch = joinedMembers[credential.referenceId] {
-                members[credential.referenceId] =
-                    .create(
-                        credential: credential.encoded,
-                        epoch: epoch
-                    )
+                members[credential.referenceId] = .known
             } else {
                 let keyedDependency = try receivedGroup.keyedDependency.tryUnwrap
                 members[credential.referenceId] = .invited([keyedDependency])
@@ -177,7 +206,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
 
         return try .init(
             diGroupId: receivedGroup.diGroupId,
-            myReferenceId: try Credential(encoded: myCredential).referenceId,
+            myReferenceId: myCredential.referenceId,
             totalGroup: try .init(
                 diWelcome: receivedGroup.diWelcome,
                 members: members
@@ -188,7 +217,7 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
                 )
             ],
             pendingState: .create(),
-            lazySender: .queued(receivedGroup.keyedDependency)
+            lazySender: .queued
         )
     }
 
