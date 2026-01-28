@@ -85,7 +85,17 @@ final class DemoClientGroup: Identifiable {
                     group: group
                 )
                 guard let result else {
+                    let senderName = try bundle.name(
+                        referenceId: welcomeOutput.senderReferenceId
+                    )
                     try bundle.update()
+                    queue = queue.filter { $0.id != message.id }
+                    history
+                        .append(
+                            .init(
+                                message: "Received standalone welcome from \(senderName)"
+                            )
+                        )
                     return
                 }
                 (plaintext, sender) = result
@@ -129,6 +139,8 @@ final class DemoClientGroup: Identifiable {
             }
         }
         queue = queue.filter { $0.id != message.id }
+
+        try bundle.update()
     }
 
     private func setupGroup(

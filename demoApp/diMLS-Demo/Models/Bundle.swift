@@ -15,10 +15,15 @@ import SwiftUI
 final class Bundle {
     static let names = ["Alex", "Blair", "Charlie", "Dawn", "Eve", "Francis", "Gary"]
 
-    var clients: [DemoClientGroup]
+    var clients = [DemoClientGroup]()
     var errorMessage: String? = nil
 
     init() {
+        reset()
+    }
+    
+    func reset() {
+        errorMessage = nil
         do {
             let client = try DemoClient.create(credential: .mock())
             let name = Self.names[0]
@@ -162,6 +167,9 @@ final class Bundle {
     }
 
     func encryptAndSend(message: String, sender: DemoClientGroup, group: DemoGroup) throws {
+        //shim for demo
+        let didSetupChannel = group.group.needsSendChannelSetup
+
         if group.group.needsSendChannelSetup {
             try createSendChannel(client: sender.client, group: group)
         }
@@ -180,6 +188,17 @@ final class Bundle {
         var recipients = [String]()
         for (credential, output) in encryptOutputs {
             let recipient = try client(referenceId: credential.referenceId)
+
+            if didSetupChannel {
+                if let previous = output.additionalCommits.last {
+                    recipient.queue.append(
+                        .init(
+                            sender: sender.name,
+                            ciphertext: previous.commit
+                        )
+                    )
+                }
+            }
 
             recipient.queue.append(
                 .init(

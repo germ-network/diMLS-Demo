@@ -25,11 +25,14 @@ struct SplitView: View {
                 .navigationSplitViewColumnWidth(min: 180, ideal: 200)
             #endif
             .toolbar {
-                #if os(iOS)
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        EditButton()
-                    }
-                #endif
+//                #if os(iOS)
+//                    ToolbarItem(placement: .navigationBarTrailing) {
+//                        EditButton()
+//                    }
+//                #endif
+                Button("Reset") {
+                    bundle.reset()
+                }
             }
         } detail: {
             Text("Select a group member")

@@ -64,10 +64,16 @@ extension DiMLSPrototype.Group.Sender {
             //current into previous
             let archived = current.epochCommit
 
+            let headerEncrypted = try current.headerEncrypt(
+                privateMessage: current.epochCommit.commit,
+                interface: M.self
+            )
+
             if let last = previous.last {
                 assert(archived.epoch == last.epoch + 1)
             }
-            previous.append(archived)
+            previous
+                .append(.init(epoch: archived.epoch, commit: headerEncrypted))
 
             current = .commit(commit)
         }
