@@ -9,6 +9,7 @@ import SwiftUI
 
 struct ComposeView: View {
     let client: DemoClientGroup
+    let group: DemoGroup
     let bundle: Bundle
     @State private var textField: String = ""
 
@@ -25,7 +26,8 @@ struct ComposeView: View {
         let message = textField
         textField = ""
         do {
-            try bundle.encryptAndSend(message: message, sender: client)
+            try bundle
+                .encryptAndSend(message: message, sender: client, group: group)
         } catch {
             print("error sending: \(error)")
             client.show(error: "error sending: \(error)")

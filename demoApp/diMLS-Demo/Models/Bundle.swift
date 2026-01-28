@@ -21,24 +21,13 @@ final class Bundle {
     init() {
         do {
             let client = try DemoClient.create(credential: .mock())
-            let group = try client.createGroup()
             let name = Self.names[0]
 
             let member = DemoClientGroup(
                 id: .init(),
                 name: name,
                 client: client,
-                group: group,
-                observedGroup: .init(
-                    members: [
-                        .init(
-                            referenceId: client.credential.referenceId,
-                            name: name,
-                            state: .joined
-                        )
-                    ]
-                ),
-                sendGroup: .init(recipients: [])
+                group: nil
             )
             clients = [member]
         } catch {
@@ -59,85 +48,92 @@ final class Bundle {
         }
     }
 
-    func inviteNew(from sender: DemoClientGroup) throws {
+    func initDiGroup() throws {
+        let client = try clients.expectOne
+        assert(client.group == nil)
+        let group = try client.client.createGroup()
+        client.group = .init(group: group)
+        try update()
+    }
 
+    func inviteNew(from sender: DemoClientGroup, group: DemoGroup) throws {
         let newClient = try DemoClient.create(credential: .mock())
-        let (newKpkgId, newKeyPackage) = try newClient.currentKeyPackage
+        let (_, newKeyPackage) = try newClient.currentKeyPackage
 
-        try sender.group.stageAdd(member: newKeyPackage)
+        try group.group.stageAdd(member: newKeyPackage)
 
-        if sender.group.needsSendChannelSetup {
-            try createSendChannel(client: sender)
-        }
-
-        let welcomeAppmessage = "introducing \(nextName())".utf8Data
-        let encryptOutputs = try sender.group.encryptWithCommits(
-            plaintext: welcomeAppmessage,
-            authenticating: .init(),
-            staplingCommit: true
-        )
-
-        let newMemberChannel = try encryptOutputs[newClient.credential].tryUnwrap
-
-        //load the other commits or welcomes
-        for (key, channel) in encryptOutputs {
-            guard key != newClient.credential else {
-                continue
-            }
-            let recipient = clients.filter { $0.client.credential == key }
-                .expectOne
-            recipient.queue.append(
-                .init(
-                    sender: sender.name,
-                    ciphertext: channel.privateMessage
-                )
-            )
-        }
-
-        //new member starts receiving
-        let (_, welcomeOutput) = try newClient.process(
-            wireWelcome: newMemberChannel.privateMessage,
-            keyPackageId: newKpkgId,
-            knownDependencies: []  //new member has no dependency before being added
-        )
-
-        let dependency = try welcomeOutput.keyedDependency.tryUnwrap
-
-        let newDiGroup = try newClient.create(
-            receivedGroup: welcomeOutput,
-            keyPackages: keyPackages.mapValues(\.keyPackage),
-        )
-
-        let appCiphertext = try welcomeOutput.appPrivateMessage.tryUnwrap
-        let result = try newDiGroup.received(privateMessage: appCiphertext)
-
-        //decoupled send group creation from encryption path
-        assert(newDiGroup.needsSendChannelSetup)
+        //        if sender.group.needsSendChannelSetup {
+        //            try createSendChannel(client: sender)
+        //        }
+        //
+        //        let welcomeAppmessage = "introducing \(nextName())".utf8Data
+        //        let encryptOutputs = try sender.group.encryptWithCommits(
+        //            plaintext: welcomeAppmessage,
+        //            authenticating: .init(),
+        //            staplingCommit: true
+        //        )
+        //
+        //        let newMemberChannel = try encryptOutputs[newClient.credential].tryUnwrap
+        //
+        //        //load the other commits or welcomes
+        //        for (key, channel) in encryptOutputs {
+        //            guard key != newClient.credential else {
+        //                continue
+        //            }
+        //            let recipient = clients.filter { $0.client.credential == key }
+        //                .expectOne
+        //            recipient.queue.append(
+        //                .init(
+        //                    sender: sender.name,
+        //                    ciphertext: channel.privateMessage
+        //                )
+        //            )
+        //        }
+        //
+        //        //new member starts receiving
+        //        let (_, welcomeOutput) = try newClient.process(
+        //            wireWelcome: newMemberChannel.privateMessage,
+        //            keyPackageId: newKpkgId,
+        //            knownDependencies: []  //new member has no dependency before being added
+        //        )
+        //
+        //        let dependency = try welcomeOutput.keyedDependency.tryUnwrap
+        //
+        //        let newDiGroup = try newClient.create(
+        //            receivedGroup: welcomeOutput,
+        //            keyPackages: keyPackages.mapValues(\.keyPackage),
+        //        )
+        //
+        //        let appCiphertext = try welcomeOutput.appPrivateMessage.tryUnwrap
+        //        let result = try newDiGroup.received(privateMessage: appCiphertext)
+        //
+        //        //decoupled send group creation from encryption path
+        //        assert(newDiGroup.needsSendChannelSetup)
 
         let newMember = DemoClientGroup(
             id: .init(),
             name: nextName(),
             client: newClient,
-            group: newDiGroup,
-            //need the bundle to be appended to setup
-            observedGroup: .init(members: []),
-            sendGroup: .init(recipients: [])
+            group: nil
         )
         clients.append(newMember)
         try update()
 
-        sender.append(historyEntry: "invited \(newMember.name)")
+        sender.append(historyEntry: "prepared to invite \(newMember.name)")
         newMember.append(historyEntry: "invited by \(sender.name)")
     }
 
-    private func createSendChannel(client: DemoClientGroup) throws {
-        let snapshot = try client.group.prepareSendChannelSetup()
+    private func createSendChannel(
+        client: DemoClient,
+        group: DemoGroup
+    ) throws {
+        let snapshot = try group.group.prepareSendChannelSetup()
 
-        try client.group.setupChannel(
+        try group.group.setupChannel(
             input: .init(
                 snapshotId: snapshot.id,
                 diGroupID: snapshot.diGroupID,
-                myCredential: client.client.credential,
+                myCredential: client.credential,
                 remotes: snapshot.remotes.reduce(into: [:]) {
                     result,
                     remote in
@@ -165,12 +161,12 @@ final class Bundle {
         return Self.names[index]
     }
 
-    func encryptAndSend(message: String, sender: DemoClientGroup) throws {
-        if sender.group.needsSendChannelSetup {
-            try createSendChannel(client: sender)
+    func encryptAndSend(message: String, sender: DemoClientGroup, group: DemoGroup) throws {
+        if group.group.needsSendChannelSetup {
+            try createSendChannel(client: sender.client, group: group)
         }
 
-        let encryptOutputs = try sender.group.encryptWithCommits(
+        let encryptOutputs = try group.group.encryptWithCommits(
             plaintext: message.utf8Data,
             authenticating: .init(),
             staplingCommit: true
@@ -211,8 +207,10 @@ final class Bundle {
 
     func update() throws {
         for client in clients {
-            client.observedGroup = try observedGroup(group: client.group)
-            client.sendGroup = try senderGroup(group: client.group)
+            if let group = client.group {
+                group.observedGroup = try observedGroup(group: group.group)
+                group.sendGroup = try senderGroup(group: group.group)
+            }
         }
     }
 

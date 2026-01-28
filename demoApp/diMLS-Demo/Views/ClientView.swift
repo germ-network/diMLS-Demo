@@ -15,13 +15,12 @@ struct ClientView: View {
         VStack {
             Text("Sender: \(client.name)")
                 .padding(5)
-            ObservedGroupView(group: client.observedGroup)
-                .padding(5)
-            SenderGroupView(senderGroup: client.sendGroup)
-                .padding(5)
-            ComposeView(client: client, bundle: bundle)
-                .padding(5)
-            Button("Invite new member", action: inviteNew)
+
+            if let group = client.group {
+                GroupView(group: group, client: client, bundle: bundle)
+            } else if bundle.clients.count == 1 {
+                Button("Init DiGroup", action: initDiGroup)
+            }
             Label("History", systemImage: "book")
             HStack {
                 HistoryView(client: client)
@@ -34,11 +33,11 @@ struct ClientView: View {
         }
     }
 
-    private func inviteNew() {
+    private func initDiGroup() {
         do {
-            try bundle.inviteNew(from: client)
+            try bundle.initDiGroup()
         } catch {
-            client.append(historyEntry: "Error inviting new member: \(error)")
+            client.append(historyEntry: "Error init DiGroup \(error)")
         }
     }
 }

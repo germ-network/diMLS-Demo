@@ -17,12 +17,7 @@ final class DemoClientGroup: Identifiable {
     let name: String
 
     let client: DemoClient
-    let group: DemoClient.Group
-
-    //transparency about internal state
-    //can't make the external objects @Observable, so we copy the values out
-    var observedGroup: ObservedGroup
-    var sendGroup: SendGroup
+    var group: DemoGroup?
 
     var errorMessage: String? = nil
 
@@ -33,16 +28,12 @@ final class DemoClientGroup: Identifiable {
         id: UUID,
         name: String,
         client: DemoClient,
-        group: DemoClient.Group,
-        observedGroup: ObservedGroup,
-        sendGroup: SendGroup
+        group: DemoGroup?
     ) {
         self.id = id
         self.name = name
         self.client = client
         self.group = group
-        self.observedGroup = observedGroup
-        self.sendGroup = sendGroup
     }
 
     struct HistoryEntry: Identifiable {
@@ -71,7 +62,8 @@ final class DemoClientGroup: Identifiable {
         let sender: TieredCredential
         let commitResult: DiMLS.CommitResult<TieredCredential>?
         do {
-            let result = try group.received(
+            let group = try group.tryUnwrap
+            let result = try group.group.received(
                 ciphertext: message.ciphertext,
                 senderHint: nil
             )
@@ -84,18 +76,30 @@ final class DemoClientGroup: Identifiable {
                 keyPackageId: nil,
                 knownDependencies: []
             )
-            guard result.diWelcome.diGroupId == group.diGroupId else {
-                throw PrototypeDiGroupError.generic("group id mismatch")
-            }
-            guard let privateMessage = result.appPrivateMessage else {
+
+            if let group {
+                guard result.diWelcome.diGroupId == group.group.diGroupId else {
+                    throw PrototypeDiGroupError.generic("group id mismatch")
+                }
+                guard let privateMessage = result.appPrivateMessage else {
+                    return
+                }
+                plaintext = try group.group
+                    .received(privateMessage: privateMessage).application
+
+                sender = result.sender
+                commitResult = nil
+            } else {
+
+                let group = try client.create(
+                    receivedGroup: result,
+                    keyPackages: bundle.keyPackages.mapValues(\.keyPackage)
+                )
+
+                self.group = .init(group: group)
+                try bundle.update()
                 return
             }
-            plaintext =
-                try group
-                .received(privateMessage: privateMessage).application
-
-            sender = result.sender
-            commitResult = nil
         }
         let senderName = try bundle.name(referenceId: sender.referenceId)
         if let textContent = String(data: plaintext, encoding: .utf8) {
