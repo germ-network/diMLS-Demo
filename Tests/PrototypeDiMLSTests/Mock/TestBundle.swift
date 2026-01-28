@@ -87,7 +87,10 @@ public final class TestBundle<Client: DiMLS.Client> {
 
         //check the appMessage
         let appCiphertext = try #require(welcomeOutput.appPrivateMessage)
-        let result = try newDiGroup.received(privateMessage: appCiphertext)
+        let result = try newDiGroup.received(
+            privateMessage: appCiphertext,
+            sender: welcomeOutput.senderReferenceId
+        )
         #expect(result.application == welcomeAppmessage)
         #expect(result.authenticating.isEmpty)
 

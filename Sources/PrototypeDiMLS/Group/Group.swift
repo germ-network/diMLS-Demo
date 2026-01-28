@@ -88,39 +88,27 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
     //    }
     //
 
-    public func received(privateMessage: Data) throws -> DiMLS.AppPlaintext {
-        let message = try M.parse(wireFormat: privateMessage)
-        guard
-            message
-                .privateMessageContentType() == PrivateMessageContentType.application.rawValue
-        else {
-            throw PrototypeDiGroupError.generic("incorrect message type")
-        }
-        let messageGroupId = try message.groupId().tryUnwrap
-
-        return try receivers.values
-            .filter { $0.groupId == messageGroupId }
-            .expectOne
-            .decrypt(message: message)
-    }
-
     static func create(
         diGroupId: Data?,
         myCredential: C
     ) throws -> Self {
-        let (archive, welcome, epoch) = try M.SenderGroup
+        let newDiGroupId =
+            diGroupId
+            ?? SymmetricKey(
+                size: .bits256
+            ).dataRepresentation
+        let (archive, welcome, epoch, _) = try M.SenderGroup
             .create(
                 myCredential: myCredential.encoded,
+                myReferenceId: myCredential.referenceId,
                 adding: [],
+                diGroupContext: newDiGroupId,
                 dependency: nil
             )
         assert(welcome == nil)
 
         return try .init(
-            diGroupId: diGroupId
-                ?? SymmetricKey(
-                    size: .bits256
-                ).dataRepresentation,
+            diGroupId: newDiGroupId,
             myReferenceId: myCredential.referenceId,
             totalGroup: .init(
                 archive: .init(
@@ -138,11 +126,6 @@ extension DiMLSPrototype.Group: DiMLS.DiGroup {
                                     )
                                 ]
                             )
-
-                        //                            .create(
-                        //                                credential: myCredential.encoded,
-                        //                                epoch: epoch
-                        //                            )
                     ]
                 )
             ),

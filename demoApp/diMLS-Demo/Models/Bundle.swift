@@ -211,6 +211,7 @@ final class Bundle {
                 group.observedGroup = try observedGroup(group: group.group)
                 group.sendGroup = try senderGroup(group: group.group)
             }
+            client.errorMessage = nil
         }
     }
 

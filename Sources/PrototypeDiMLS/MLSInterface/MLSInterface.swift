@@ -82,9 +82,16 @@ public protocol SenderGroupInterface {
     //returns welcome message if adding is nonempty
     static func create(
         myCredential: Data,
+        myReferenceId: Data,
         adding: [Data],
+        diGroupContext: Data,
         dependency: DiMLS.KeyedDependency?
-    ) throws -> (Archive, welcome: Data?, epoch: UInt64)
+    ) throws -> (
+        Archive,
+        welcome: Data?,
+        epoch: UInt64,
+        dependency: DiMLS.KeyedDependency
+    )
 
     // application messages only
     func encrypt(
@@ -107,6 +114,7 @@ public protocol SenderGroupInterface {
     func recipients() throws -> [Data]
 
     func headerKey(diGroupId: Data) throws -> SymmetricKey
+    func exportDependencyKey(diGroupContext: Data) throws -> Data
 }
 
 public protocol ReceiveGroupInterface {

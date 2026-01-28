@@ -71,34 +71,37 @@ final class DemoClientGroup: Identifiable {
             plaintext = result.appPlaintext.application
             commitResult = result.commitResult
         } catch {
-            let (_, result) = try client.process(
+            let knownDependencies = (group?.group.totalGroup.knownDependencies) ?? []
+
+            let (_, welcomeOutput) = try client.process(
                 wireWelcome: message.ciphertext,
                 keyPackageId: nil,
-                knownDependencies: []
+                knownDependencies: knownDependencies
             )
 
             if let group {
-                guard result.diWelcome.diGroupId == group.group.diGroupId else {
-                    throw PrototypeDiGroupError.generic("group id mismatch")
-                }
-                guard let privateMessage = result.appPrivateMessage else {
+                let result = try processHeader(
+                    welcomeOutput: welcomeOutput,
+                    group: group
+                )
+                guard let result else {
+                    try bundle.update()
                     return
                 }
-                plaintext = try group.group
-                    .received(privateMessage: privateMessage).application
-
-                sender = result.sender
+                (plaintext, sender) = result
                 commitResult = nil
             } else {
-
-                let group = try client.create(
-                    receivedGroup: result,
-                    keyPackages: bundle.keyPackages.mapValues(\.keyPackage)
+                let result = try setupGroup(
+                    welcomeOutput: welcomeOutput,
+                    keyPackages: bundle.keyPackages.mapValues(\.keyPackage),
+                    bundle: bundle
                 )
-
-                self.group = .init(group: group)
-                try bundle.update()
-                return
+                guard let result else {
+                    try bundle.update()
+                    return
+                }
+                (plaintext, sender) = result
+                commitResult = nil
             }
         }
         let senderName = try bundle.name(referenceId: sender.referenceId)
@@ -106,7 +109,7 @@ final class DemoClientGroup: Identifiable {
             history
                 .append(
                     .init(
-                        message: "Received \(textContent) from \(senderName)"
+                        message: "Received \"\(textContent)\" from \(senderName)"
                     )
                 )
         }
@@ -126,5 +129,60 @@ final class DemoClientGroup: Identifiable {
             }
         }
         queue = queue.filter { $0.id != message.id }
+    }
+
+    private func setupGroup(
+        welcomeOutput: DemoClient.WelcomeOutput,
+        keyPackages: [DiMLS.ReferenceID: Data],
+        bundle: Bundle
+    ) throws -> (Data, TieredCredential)? {
+        let group = try client.create(
+            receivedGroup: welcomeOutput,
+            keyPackages: keyPackages
+        )
+        self.group = .init(group: group)
+
+        let senderName = try bundle.name(
+            referenceId: welcomeOutput.senderReferenceId
+        )
+
+        history
+            .append(
+                .init(
+                    message:
+                        "Processed welcome from \(senderName) "
+                )
+            )
+
+        guard let appMessage = welcomeOutput.appPrivateMessage else {
+            return nil
+        }
+
+        let result = try group.received(
+            privateMessage: appMessage,
+            sender: welcomeOutput.senderReferenceId
+        )
+
+        return (result.application, try .init(encoded: result.sender))
+    }
+
+    private func processHeader(
+        welcomeOutput: DemoClient.WelcomeOutput,
+        group: DemoGroup
+    ) throws -> (Data, TieredCredential)? {
+        guard welcomeOutput.diWelcome.diGroupId == group.group.diGroupId else {
+            throw PrototypeDiGroupError.generic("group id mismatch")
+        }
+
+        let result = try group.group.received(
+            welcome: welcomeOutput,
+            myCredential: client.credential
+        )
+
+        guard let result else {
+            return nil
+        }
+
+        return (result.application, try .init(encoded: result.sender))
     }
 }

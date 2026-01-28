@@ -13,10 +13,14 @@ struct SenderGroupView: View {
     var body: some View {
         VStack {
             Text("Send group:")
-            HStack {
-                ForEach(senderGroup.recipients ?? []) {
-                    Text($0.name)
+            if let recipients = senderGroup.recipients {
+                HStack {
+                    ForEach(recipients) {
+                        Text($0.name)
+                    }
                 }
+            } else {
+                Text("Send group not yet created")
             }
         }
     }

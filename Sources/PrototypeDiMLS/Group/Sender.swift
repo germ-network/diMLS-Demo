@@ -113,16 +113,19 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
         input: SendChannelInputs<C>,
         identityProvider: DiMLS.TotalGroup<C>.PrototypeSenderView,
         dependency: DiMLS.KeyedDependency?
-    ) throws -> Archive {
-        let (sendingGroupArchive, _welcome, currentEpoch) = try M.SenderGroup.create(
+    ) throws -> (Archive, DiMLS.TotalGroup<Credential>.Membership.Epoch) {
+        let (sendingGroupArchive, _welcome, currentEpoch, newDependency) = try M.SenderGroup.create(
             myCredential: input.myCredential.encoded,
-            adding: input.remotes.values.map { $0.keyPackage.keyPackage },
+            myReferenceId: input.myCredential.referenceId,
+            adding: input.remotes.values
+                .map { $0.keyPackage.keyPackage },
+            diGroupContext: input.diGroupID,
             dependency: dependency
         )
 
         let welcome = try _welcome.tryUnwrap
 
-        return .init(
+        let archive = Archive(
             mlsGroup: sendingGroupArchive,
             correspondingRecipientEpoch: input.correspondingRecipientEpoch,
             inFlight: try input.remotes.mapValues {
@@ -143,6 +146,27 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
                     ).archive
             }
         )
+
+        let dependencyMap: [DiMLS.ReferenceID: DiMLS.EpochID] = {
+            guard let dependency else { return [:] }
+            return [dependency.dependency.pskSource: dependency.dependency.epoch]
+        }()
+
+        let historyEpoch = DiMLS.TotalGroup<Credential>.Membership.Epoch(
+            epoch: currentEpoch,
+            senderCredential: input.myCredential,
+            recipients: input.remotes.values.map {
+                .init(
+                    credential: $0.keyPackage.credential,
+                    acknowledged: false
+                )
+            },
+            keyedDependency: newDependency,
+            newDependencies: dependencyMap,
+            baseDependencies: dependencyMap
+        )
+
+        return (archive, historyEpoch)
     }
 
     struct NewMember {
@@ -152,7 +176,8 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
 
     public func commit(input: DiMLS.CommitInput<C>) throws -> (
         commitMessage: DiPrototypeCommit,
-        welcomes: [DiPrototypeWelcome]
+        welcomes: [DiPrototypeWelcome],
+        historyEpoch: DiMLS.TotalGroup<C>.Membership.Epoch
     ) {
         let adding = input.localOps.compactMap(\.adding)
 
@@ -208,7 +233,32 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
 
         try committed(commit: commit, adding: added)
 
-        return (commit, added.map(\.welcome))
+        let myCredential = try C(encoded: mlsGroup.myCredential)
+        let historyEpoch = DiMLS.TotalGroup<Credential>.Membership.Epoch(
+            epoch: epoch,
+            senderCredential: myCredential,
+            recipients: try mlsGroup.recipients()
+                .map {
+                    try .init(
+                        credential: .init(encoded: $0),
+                        acknowledged: false
+                    )
+                },
+            keyedDependency: .init(
+                dependency: .init(
+                    pskSource: myCredential.referenceId,
+                    epoch: epoch
+                ),
+                keyData: try mlsGroup.exportDependencyKey(
+                    diGroupContext: diGroupId
+                )
+            ),
+            newDependencies: [:],
+            //gets reset in the map
+            baseDependencies: [:]
+        )
+
+        return (commit, added.map(\.welcome), historyEpoch)
     }
 
     //update the inflight map
@@ -298,6 +348,13 @@ extension DiMLSPrototype.Group.Sender: SendChannel {
                 inFlight: inFlightMap.mapValues(\.archive)
             )
         }
+    }
+
+    public func exportDependencyKey(diGroupContext: Data) throws -> Data {
+        try mlsGroup
+            .exportDependencyKey(
+                diGroupContext: diGroupContext
+            ).dataRepresentation
     }
 }
 

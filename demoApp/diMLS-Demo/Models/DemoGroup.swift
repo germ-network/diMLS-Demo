@@ -20,6 +20,6 @@ final class DemoGroup {
     init(group: DemoClient.Group) {
         self.group = group
         self.observedGroup = .init(members: [])
-        self.sendGroup = .init(recipients: [])
+        self.sendGroup = .init(recipients: nil)
     }
 }

@@ -18,9 +18,16 @@ public final class SendGroupMLSSender {
     //returns the welcome
     public static func create(
         myCredential: Data,
+        myReferenceId: Data,
         adding: [Data],
+        diGroupContext: Data,
         dependency: DiMLS.KeyedDependency?
-    ) throws -> (Archive, welcome: Data?, epoch: UInt64) {
+    ) throws -> (
+        Archive,
+        welcome: Data?,
+        epoch: UInt64,
+        dependency: DiMLS.KeyedDependency
+    ) {
         let remoteMembers =
             try adding
             .map {
@@ -48,6 +55,15 @@ public final class SendGroupMLSSender {
             groupId: SymmetricKey(size: .bits128).dataRepresentation
         )
 
+        let exportKey = try mlsGroup.exportDependencyKey(diGroupContext: diGroupContext)
+
+        let keyedDependency = DiMLS.KeyedDependency(
+            dependency: .init(
+                pskSource: myReferenceId,
+                epoch: mlsGroup.currentEpoch()
+            ),
+            keyData: exportKey.dataRepresentation
+        )
         if adding.isEmpty {
             try mlsGroup.writeToStorage()
             let groupStorage = try newClient.managedStore.groupArchive()
@@ -59,7 +75,9 @@ public final class SendGroupMLSSender {
                     recipients: .init()
                 ),
                 nil,
-                mlsGroup.currentEpoch()
+                mlsGroup.currentEpoch(),
+                keyedDependency
+
             )
         }
 
@@ -88,7 +106,8 @@ public final class SendGroupMLSSender {
                 recipients: .init()
             ),
             try commitOutput.welcomeMessage?.toBytes(),
-            mlsGroup.currentEpoch()
+            mlsGroup.currentEpoch(),
+            keyedDependency
         )
     }
 
@@ -324,6 +343,13 @@ extension SendGroupMLSSender: SenderGroupInterface {
 
     public func headerKey(diGroupId: Data) throws -> SymmetricKey {
         try mlsGroup.headerKey(diGroupId: diGroupId)
+    }
+
+    public func exportDependencyKey(diGroupContext: Data) throws -> Data {
+        try mlsGroup
+            .exportDependencyKey(
+                diGroupContext: diGroupContext
+            ).dataRepresentation
     }
 }
 
