@@ -1,0 +1,42 @@
+{
+  "originHash" : "3faea5d2201d89e50162a84e0a1c315d13f267964814ada114d1af6311fd1c54",
+  "pins" : [
+    {
+      "identity" : "distributedmls",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/germ-network/DistributedMLS.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "5fc21de709bb3e1e91ef6a378f88b81391c6e264"
+      }
+    },
+    {
+      "identity" : "swift-asn1",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-asn1.git",
+      "state" : {
+        "revision" : "810496cf121e525d660cd0ea89a758740476b85f",
+        "version" : "1.5.1"
+      }
+    },
+    {
+      "identity" : "swift-crypto",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-crypto.git",
+      "state" : {
+        "revision" : "6f70fa9eab24c1fd982af18c281c4525d05e3095",
+        "version" : "4.2.0"
+      }
+    },
+    {
+      "identity" : "swiftcbor",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/valpackett/SwiftCBOR.git",
+      "state" : {
+        "revision" : "fd929a6d8f7651ce0f63fc99397fd5762358cc29",
+        "version" : "0.6.0"
+      }
+    }
+  ],
+  "version" : 3
+}
