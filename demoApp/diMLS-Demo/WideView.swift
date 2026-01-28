@@ -15,6 +15,7 @@ struct WideView: View {
             HStack {
                 ForEach(bundle.clients) { client in
                     ClientView(client: client, bundle: bundle)
+                        .padding()
                 }
             }
         }
