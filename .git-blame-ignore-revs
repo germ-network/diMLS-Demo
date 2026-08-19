@@ -1,0 +1,4 @@
+# swift-format rollout commit (no bulk reformat diff existed here; this
+# only fixes the two strict-lint AvoidRetroactiveConformances failures).
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+c3ee0e971ec9833a0e9d2ec5d1dc02dd2277c476
