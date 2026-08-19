@@ -399,7 +399,7 @@ extension DiMLSOperations {
     }
 }
 
-extension DiMLS.Dependency: @retroactive CBOREncodable {
+extension DiMLS.Dependency {
     public func encode(options: SwiftCBOR.CBOROptions) -> [UInt8] {
         toCBOR(options: options).encode()
     }
@@ -432,5 +432,21 @@ extension DiMLS.Dependency: @retroactive CBOREncodable {
             throw CBORUsageError.incorrectDecodeType
         }
         self.init(pskSource: .init(pskSource), epoch: epoch)
+    }
+}
+
+// DiMLS.Dependency is defined in the DistributedMLS package, so conforming
+// it directly to SwiftCBOR's CBOREncodable would be a retroactive
+// conformance on two externally-owned types. This locally-owned box carries
+// the conformance instead, only where an array of dependencies needs it.
+struct DependencyCBOREncoding: CBOREncodable {
+    let dependency: DiMLS.Dependency
+
+    func encode(options: SwiftCBOR.CBOROptions) -> [UInt8] {
+        toCBOR(options: options).encode()
+    }
+
+    func toCBOR(options: SwiftCBOR.CBOROptions) -> SwiftCBOR.CBOR {
+        dependency.toCBOR(options: options)
     }
 }

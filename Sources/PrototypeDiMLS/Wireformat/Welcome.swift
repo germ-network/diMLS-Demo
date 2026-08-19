@@ -121,7 +121,7 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
             joinedMembers.toCBOR(),
             .byteString(.init(mlsWelcome)),
             .byteString(.init(signature)),
-            [dependency].compactMap(\.self).toCBOR(),
+            [dependency].compactMap(\.self).map(DependencyCBOREncoding.init(dependency:)).toCBOR(),
         ]
     }
 
@@ -194,7 +194,11 @@ extension DiPrototypeWelcome.WireFormat: CBOREncodable {
 //    }
 //}
 
-extension [DiMLS.ReferenceID: UInt64]: @retroactive CBOREncodable {
+// No CBOREncodable conformance needed here: SwiftCBOR's own
+// `Dictionary where Key/Value: CBOREncodable` extension already supplies
+// `toCBOR`/`encode` for this type, so declaring one would only add an
+// unnecessary retroactive conformance on two externally-owned types.
+extension [DiMLS.ReferenceID: UInt64] {
     init(cborMap: [CBOR: CBOR]) throws {
         //a bit gross as we have to unpack types on each value
 
